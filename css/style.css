@@ -1,0 +1,235 @@
+/* ============ 基础 ============ */
+@font-face{
+  font-family:'DSEG7';
+  src:url('../vendor/DSEG7Classic-Bold.woff2') format('woff2');
+  font-display:swap;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+html,body{background:#0a1730;}
+body{
+  font-family:"Microsoft YaHei","PingFang SC",sans-serif;
+  color:#dfeaf5;
+  overflow-x:hidden;
+}
+ul{list-style:none;}
+a{text-decoration:none;color:inherit;cursor:pointer;}
+
+/* 大屏固定设计尺寸 2000x994，通过 transform 缩放适配窗口宽度 */
+#screen{
+  width:2000px;
+  height:994px;
+  position:relative;
+  transform-origin:0 0;
+  background:
+    radial-gradient(1200px 500px at 50% 0%, rgba(20,52,96,.35), rgba(0,0,0,0) 70%),
+    #0a1730;
+  overflow:hidden;
+}
+
+/* 数码管字体 */
+.dg{
+  font-family:'DSEG7','Consolas',monospace;
+  color:#2ee6ff;
+  text-shadow:0 0 10px rgba(46,230,255,.55);
+  letter-spacing:1px;
+  white-space:nowrap;
+}
+
+/* ============ 面板通用 ============ */
+.panel{
+  position:absolute;
+  background:linear-gradient(180deg,rgba(14,34,62,.92) 0%,rgba(10,24,46,.92) 100%);
+  border:1px solid #1d4066;
+  box-shadow:inset 0 0 24px rgba(20,60,110,.22);
+}
+.panel-title{
+  height:34px;
+  display:flex;align-items:center;
+  padding:0 12px;
+  font-size:15px;color:#eaf3fb;font-weight:bold;letter-spacing:1px;
+  border-bottom:1px solid rgba(29,64,102,.6);
+  background:rgba(16,40,72,.5);
+}
+.pt-ico{width:14px;height:14px;margin-right:8px;color:#9fc6e8;flex:none;}
+/* 面板标题右侧的口径/业务说明文字 */
+.pt-note{margin-left:auto;font-size:11px;color:#a9c0d8;font-weight:normal;letter-spacing:0;}
+
+.chart{width:100%;height:100%;}
+
+.stat-line{font-size:17px;color:#eaf3fb;}
+.stat-line .dg{font-size:30px;margin-left:4px;}
+
+/* ============ 左列 ============ */
+.left-col{position:absolute;left:8px;top:8px;width:510px;height:718px;}
+
+.panel-user{left:0;top:0;width:510px;height:330px;}
+.user-body{display:flex;height:296px;}
+.user-left{width:262px;padding:6px 0 0 16px;}
+.user-left .stat-line{white-space:nowrap;font-size:15px;}
+.user-left .stat-line .dg{font-size:26px;}
+/* 基础信息面板放了两行文字（设备编号/电梯地址），饼图高度相应收缩 */
+#chartRegionPie{width:262px;height:240px;}
+
+.user-right{flex:1;position:relative;padding-top:2px;}
+.company-title{
+  position:relative;
+  width:100%;text-align:center;
+  font-size:16px;color:#eaf3fb;font-weight:bold;letter-spacing:2px;
+  margin-bottom:2px;
+}
+.company-arc{width:60px;height:12px;display:block;margin:0 auto;}
+.ring-item{position:relative;width:78px;height:78px;float:left;margin:3px 0 0 38px;}
+.ring{
+  position:absolute;inset:0;border-radius:50%;
+  background:conic-gradient(from var(--from), #38e2f4 calc(var(--p)*1%), rgba(34,68,104,.45) 0);
+  box-shadow:0 0 10px rgba(56,226,244,.25);
+}
+.ring::before{
+  content:'';position:absolute;inset:5px;border-radius:50%;
+  background:#0c2242;
+  box-shadow:inset 0 0 8px rgba(0,0,0,.5);
+}
+.ring-label{
+  position:absolute;inset:5px;border-radius:50%;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  line-height:1.2;
+}
+.ring-label span{font-size:11.5px;color:#cfe0f2;}
+.ring-label b{font-size:16px;color:#38e2f4;font-family:Consolas,monospace;}
+
+.panel-project{left:0;top:338px;width:510px;height:380px;}
+.pl-line{padding:10px 0 0 16px;}
+.project-body{display:flex;padding-top:8px;}
+/* 两个数据块各带小节标题，甲方可直接读懂横条与列表的含义 */
+.pb-col{display:flex;flex-direction:column;}
+.pb-cap{
+  height:16px;line-height:16px;flex:none;
+  font-size:11px;color:#a9c0d8;letter-spacing:1px;
+  padding-left:14px;white-space:nowrap;
+}
+#chartProjectBars{width:312px;height:280px;}
+.pb-col-list{flex:1;}
+.pb-col-list .pb-cap{padding-left:8px;}
+.proj-list{
+  width:180px;height:280px;margin:0 8px 0 0;
+  display:flex;flex-direction:column;justify-content:space-between;
+}
+.proj-list li{
+  height:26px;line-height:26px;
+  margin-bottom:2px;
+  padding-left:8px;
+  font-size:12.5px;color:#eaf6ff;
+  background:linear-gradient(90deg,#2f83c2 0%,#17446e 90%);
+  border:1px solid #3f8fc9;
+  border-radius:2px;
+  white-space:nowrap;overflow:hidden;
+  text-shadow:0 1px 2px rgba(0,0,0,.4);
+}
+
+/* ============ 中部地图面板 ============ */
+.map-panel{left:526px;top:8px;width:1466px;height:718px;}
+.map-wrap{position:relative;width:820px;height:684px;float:left;}
+#chartMap{width:820px;height:684px;}
+.map-head{
+  position:absolute;left:0;right:0;top:22px;
+  text-align:center;z-index:2;pointer-events:none;
+  line-height:1.4;
+}
+.map-head b{display:block;font-size:32px;color:#fff;letter-spacing:4px;font-weight:bold;}
+/* 平台副标题：一句话说清规模与能力，数字随 simulator 与电梯台数同步 */
+.map-sub{
+  font-size:14px;color:#cfe0f2;letter-spacing:1px;margin-top:3px;
+}
+/* 显式覆盖 .map-head b 的 display:block/32px，防止副标题内数字断行放大 */
+.map-sub b{
+  display:inline;font-size:15px;line-height:1;
+  color:#2ee6ff;font-family:Consolas,monospace;font-weight:bold;
+  text-shadow:0 0 8px rgba(46,230,255,.45);padding:0 2px;
+}
+.map-head span{display:block;font-size:14px;color:#a9c0d8;font-family:Consolas,monospace;letter-spacing:1px;}
+.online-duration{
+  position:absolute;left:6px;bottom:2px;
+  line-height:1.3;
+}
+.online-duration label{display:block;font-size:15px;color:#eaf3fb;}
+.online-duration .dg{font-size:30px;}
+
+.right-stats{
+  width:630px;height:684px;float:left;
+  border-left:1px solid rgba(29,64,102,.7);
+  padding:14px 16px 0;
+}
+.rs-item{text-align:center;line-height:1.45;}
+.rs-item label{display:block;font-size:16px;color:#eaf3fb;}
+.rs-item .dg{font-size:25px;}
+#chartGateway{width:100%;height:190px;margin-top:2px;}
+.donuts{display:flex;height:300px;}
+.donuts .chart{width:50%;height:100%;}
+
+/* ============ 底部行 ============ */
+.bottom-row{position:absolute;left:8px;top:734px;width:1984px;height:252px;}
+
+.panel-sensor{left:0;top:0;width:1302px;height:252px;}
+.sensor-body{display:flex;}
+#chartSensorLine{width:872px;height:218px;}
+#chartSensorPie{width:420px;height:218px;}
+
+.panel-gauge{left:1310px;top:0;width:342px;height:252px;}
+.gauge-body{position:static;}
+#chartGauge{width:342px;height:198px;}
+.gauge-caption{
+  position:absolute;left:0;right:0;bottom:3px;
+  line-height:1.2;text-align:center;
+}
+.gauge-caption span{display:block;font-size:14px;color:#eaf3fb;}
+.gauge-caption .dg{font-size:22px;}
+/* 仪表盘下方补充信息行：运行轨迹 / 故障状态（落在表盘底部留空区） */
+.gauge-sub{margin-top:3px;font-size:12px;color:#9db8cf;letter-spacing:1px;}
+.gauge-sub b{color:#dfeaf5;font-weight:normal;font-family:Consolas,monospace;}
+
+.panel-apps{left:1660px;top:0;width:324px;height:252px;}
+.apps-body{padding:6px 12px 0;}
+.apps-num{font-size:15px;color:#eaf3fb;margin:1px 0 3px;}
+.apps-num .dg{font-size:20px;}
+.pbar{
+  position:relative;height:18px;margin:0 0 5px;
+  background:rgba(120,150,180,.14);
+  border-radius:3px;overflow:hidden;
+}
+.pbar i{
+  position:absolute;left:0;top:0;bottom:0;border-radius:3px;
+}
+.pbar.green i{background:linear-gradient(90deg,#2ea84f,#46d465);}
+.pbar.blue i{background:linear-gradient(90deg,#1f7ec4,#3aa4e8);}
+.pbar span{
+  position:relative;z-index:1;
+  display:block;line-height:18px;
+  font-size:12px;color:#fff;padding-left:10px;
+  text-shadow:0 1px 2px rgba(0,0,0,.5);
+}
+.apps-bars{margin-top:4px;}
+.apps-bars li{display:flex;align-items:center;height:18px;margin-bottom:4px;}
+.apps-bars span{width:62px;font-size:11.5px;color:#cfe0f2;flex:none;}
+.apps-bars .track{
+  flex:1;height:8px;margin:0 8px;
+  background:rgba(120,150,180,.14);
+  border-radius:4px;overflow:hidden;
+}
+.apps-bars .track i{
+  display:block;height:100%;border-radius:4px;
+  background:linear-gradient(90deg,#1f7fae,#37c6e8);
+  box-shadow:0 0 6px rgba(55,198,232,.6);
+}
+.apps-bars b{width:56px;font-size:11.5px;color:#cfe0f2;font-weight:normal;text-align:right;flex:none;}
+
+/* 返回主控台 */
+.back-home{position:fixed;top:14px;right:16px;z-index:99;display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border:1px solid rgba(127,160,190,.35);border-radius:6px;background:rgba(10,25,48,.72);color:#cfe0f2;font:12px/1 'Microsoft YaHei',sans-serif;text-decoration:none;backdrop-filter:blur(4px)}
+.back-home:hover{background:rgba(26,52,88,.9);color:#fff;border-color:rgba(143,182,214,.6)}
+
+
+/* 生态矩阵环形文案：缩放适配内圈，防溢出 */
+.ring-label span{font-size:10px;white-space:nowrap;text-align:center;letter-spacing:0;}
+.company-title{letter-spacing:1.5px;}
+
+/* 生态矩阵第三环下移，拉开垂直留白 */
+.user-right .ring-item:last-child{margin-top:14px}
