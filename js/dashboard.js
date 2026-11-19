@@ -42,7 +42,7 @@
         itemWidth: 10,
         itemHeight: 10,
         icon: 'circle',
-        textStyle: { color: '#cfe0f2', fontSize: 11 },
+        textStyle: { color: '#cfe0f2', fontSize: 12 },
         data: ['运行中', '待机', '检修']
       },
       series: [{
@@ -51,7 +51,7 @@
         center: ['50%', '50%'],
         avoidLabelOverlap: true,
         itemStyle: { borderColor: '#0c2242', borderWidth: 1 },
-        label: { color: '#dfeaf5', fontSize: 10, formatter: '{d}%' },
+        label: { color: '#dfeaf5', fontSize: 12, formatter: '{d}%' },
         labelLine: { length: 6, length2: 4, lineStyle: { color: '#4a6d94' } },
         data: [
           { name: '运行中', value: 838 },
@@ -113,7 +113,7 @@
             { offset: 1, color: '#37c6e8' }
           ])
         },
-        label: { show: true, position: 'right', color: '#dfeaf5', fontSize: 11 }
+        label: { show: true, position: 'right', color: '#dfeaf5', fontSize: 12 }
       }]
     });
   }
@@ -347,7 +347,7 @@
           type: 'effectScatter',
           coordinateSystem: 'geo',
           symbolSize: 9,
-          rippleEffect: { brushType: 'stroke', scale: 3.2, period: 4 },
+          rippleEffect: { brushType: 'stroke', scale: 4.2, period: 3.5 },
           itemStyle: { color: '#35e0f2', shadowColor: '#35e0f2', shadowBlur: 6 },
           emphasis: { scale: 1.5, itemStyle: { shadowBlur: 14 } },
           label: {

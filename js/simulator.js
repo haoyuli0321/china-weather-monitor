@@ -254,5 +254,16 @@
     }
   }, 6000);
 
+  /* ---------------- 0.5s：黄色设备点柔和呼吸（透明度低频波动，仅展示层，周期约 10s） ---------------- */
+  if (!REDUCED) {
+    setInterval(function () {
+      var charts = window.NLE_DASH && window.NLE_DASH.charts;
+      if (charts && charts.chartMap) {
+        var o = 0.85 + 0.1 * Math.sin(Date.now() / 1600);
+        charts.chartMap.setOption({ series: [{ itemStyle: { opacity: +o.toFixed(3) } }] });
+      }
+    }, 500);
+  }
+
   boot();
 })();

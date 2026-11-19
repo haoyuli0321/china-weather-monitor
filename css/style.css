@@ -46,13 +46,13 @@ a{text-decoration:none;color:inherit;cursor:pointer;}
   height:34px;
   display:flex;align-items:center;
   padding:0 12px;
-  font-size:15px;color:#eaf3fb;font-weight:bold;letter-spacing:1px;
+  font-size:17px;color:#eaf3fb;font-weight:bold;letter-spacing:1px;
   border-bottom:1px solid rgba(29,64,102,.6);
   background:rgba(16,40,72,.5);
 }
 .pt-ico{width:14px;height:14px;margin-right:8px;color:#9fc6e8;flex:none;}
 /* 面板标题右侧的口径/业务说明文字 */
-.pt-note{margin-left:auto;font-size:11px;color:#a9c0d8;font-weight:normal;letter-spacing:0;}
+.pt-note{margin-left:auto;font-size:12px;color:#a9c0d8;font-weight:normal;letter-spacing:0;}
 
 .chart{width:100%;height:100%;}
 
@@ -94,7 +94,7 @@ a{text-decoration:none;color:inherit;cursor:pointer;}
   display:flex;flex-direction:column;align-items:center;justify-content:center;
   line-height:1.2;
 }
-.ring-label span{font-size:11.5px;color:#cfe0f2;}
+.ring-label span{font-size:12px;color:#cfe0f2;}
 .ring-label b{font-size:16px;color:#38e2f4;font-family:Consolas,monospace;}
 
 .panel-project{left:0;top:338px;width:510px;height:380px;}
@@ -104,7 +104,7 @@ a{text-decoration:none;color:inherit;cursor:pointer;}
 .pb-col{display:flex;flex-direction:column;}
 .pb-cap{
   height:16px;line-height:16px;flex:none;
-  font-size:11px;color:#a9c0d8;letter-spacing:1px;
+  font-size:12px;color:#a9c0d8;letter-spacing:1px;
   padding-left:14px;white-space:nowrap;
 }
 #chartProjectBars{width:312px;height:280px;}
@@ -135,7 +135,7 @@ a{text-decoration:none;color:inherit;cursor:pointer;}
   text-align:center;z-index:2;pointer-events:none;
   line-height:1.4;
 }
-.map-head b{display:block;font-size:32px;color:#fff;letter-spacing:4px;font-weight:bold;}
+.map-head b{display:block;font-size:32px;color:#fff;letter-spacing:4px;font-weight:bold;text-shadow:0 0 16px rgba(46,230,255,.35),0 2px 14px rgba(8,20,40,.85);}
 /* 平台副标题：一句话说清规模与能力，数字随 simulator 与电梯台数同步 */
 .map-sub{
   font-size:14px;color:#cfe0f2;letter-spacing:1px;margin-top:3px;
@@ -199,8 +199,10 @@ a{text-decoration:none;color:inherit;cursor:pointer;}
 .pbar i{
   position:absolute;left:0;top:0;bottom:0;border-radius:3px;
 }
-.pbar.green i{background:linear-gradient(90deg,#2ea84f,#46d465);}
-.pbar.blue i{background:linear-gradient(90deg,#1f7ec4,#3aa4e8);}
+.pbar.green i{background:linear-gradient(90deg,#2ea84f,#46d465);box-shadow:0 0 8px rgba(70,212,101,.45);}
+/* 待处理=需要注意：琥珀色 + 低频呼吸，提示处置仍在进行 */
+.pbar.blue i{background:linear-gradient(90deg,#cf8a2e,#f2b13c);animation:pbarBreath 3s ease-in-out infinite;}
+@keyframes pbarBreath{0%,100%{opacity:.72}50%{opacity:1}}
 .pbar span{
   position:relative;z-index:1;
   display:block;line-height:18px;
@@ -209,7 +211,7 @@ a{text-decoration:none;color:inherit;cursor:pointer;}
 }
 .apps-bars{margin-top:4px;}
 .apps-bars li{display:flex;align-items:center;height:18px;margin-bottom:4px;}
-.apps-bars span{width:62px;font-size:11.5px;color:#cfe0f2;flex:none;}
+.apps-bars span{width:62px;font-size:12px;color:#cfe0f2;flex:none;}
 .apps-bars .track{
   flex:1;height:8px;margin:0 8px;
   background:rgba(120,150,180,.14);
@@ -220,7 +222,7 @@ a{text-decoration:none;color:inherit;cursor:pointer;}
   background:linear-gradient(90deg,#1f7fae,#37c6e8);
   box-shadow:0 0 6px rgba(55,198,232,.6);
 }
-.apps-bars b{width:56px;font-size:11.5px;color:#cfe0f2;font-weight:normal;text-align:right;flex:none;}
+.apps-bars b{width:56px;font-size:12px;color:#cfe0f2;font-weight:normal;text-align:right;flex:none;}
 
 /* 返回主控台 */
 .back-home{position:fixed;top:14px;right:16px;z-index:99;display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border:1px solid rgba(127,160,190,.35);border-radius:6px;background:rgba(10,25,48,.72);color:#cfe0f2;font:12px/1 'Microsoft YaHei',sans-serif;text-decoration:none;backdrop-filter:blur(4px)}
@@ -228,7 +230,7 @@ a{text-decoration:none;color:inherit;cursor:pointer;}
 
 
 /* 生态矩阵环形文案：缩放适配内圈，防溢出 */
-.ring-label span{font-size:10px;white-space:nowrap;text-align:center;letter-spacing:0;}
+.ring-label span{font-size:12px;white-space:nowrap;text-align:center;letter-spacing:0;}
 .company-title{letter-spacing:1.5px;}
 
 /* 生态矩阵第三环下移，拉开垂直留白 */
