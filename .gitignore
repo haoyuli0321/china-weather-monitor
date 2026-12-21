@@ -1,0 +1,41 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+.build_venv/
+venv/
+*.spec
+
+# Node / Build artifacts
+node_modules/
+dist/
+build/
+.cache/
+
+# Secrets & local environment config
+.env
+.env.*
+!.env.example
+*.local
+*.key
+*.pem
+
+# Dynamically cached provincial GeoJSON boundaries
+vendor/provinces/
+
+# Logs & temporary files
+*.log
+*.tmp
+*.bak
+
+# OS & Editor files
+.DS_Store
+Thumbs.db
+Desktop.ini
+.idea/
+.vscode/*
+!.vscode/extensions.json
