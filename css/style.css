@@ -1,237 +1,553 @@
-/* ============ 基础 ============ */
-@font-face{
-  font-family:'DSEG7';
-  src:url('../vendor/DSEG7Classic-Bold.woff2') format('woff2');
-  font-display:swap;
+/* ==========================================================
+ * 中国实时气象与空气质量监测平台 · 沉静气象暗色视觉系统
+ * 设计稿 1920×1080（16:9），克制边界 + 清晰三段式视觉层级：
+ *   第一眼：左中超大热力地图（1352×676）
+ *   第二眼：右侧单城深度实况卡（520×676）
+ *   第三眼：底部宽幅 24h 逐时趋势（1352×300）
+ * ========================================================== */
+:root{
+  --bg-canvas:#07111f;
+  --bg-surface:#0c192d;
+  --bg-surface-2:#10223c;
+  --line-subtle:rgba(148,184,224,.15);
+  --line-strong:rgba(148,184,224,.28);
+  --text-primary:#f1f5f9;
+  --text-secondary:#9fb6d0;
+  --text-muted:#6d86a4;
+  --accent:#38bdf8;
+  --c-ok:#34d399;
+  --c-warn:#f59e0b;
+  --c-err:#ef4444;
 }
+
 *{margin:0;padding:0;box-sizing:border-box;}
-html,body{background:#0a1730;}
+::selection{background:rgba(56,189,248,.28);color:#fff;}
+html,body{width:100%;height:100%;background:var(--bg-canvas);overflow:hidden;}
 body{
-  font-family:"Microsoft YaHei","PingFang SC",sans-serif;
-  color:#dfeaf5;
-  overflow-x:hidden;
+  font-family:"PingFang SC","Microsoft YaHei","Segoe UI",sans-serif;
+  color:var(--text-primary);
+  font-variant-numeric:tabular-nums;
+  -webkit-font-smoothing:antialiased;
 }
 ul{list-style:none;}
-a{text-decoration:none;color:inherit;cursor:pointer;}
+em{font-style:normal;}
+button,select{font-family:inherit;}
 
-/* 大屏固定设计尺寸 2000x994，通过 transform 缩放适配窗口宽度 */
 #screen{
-  width:2000px;
-  height:994px;
-  position:relative;
+  width:1920px;
+  height:1080px;
+  position:absolute;left:0;top:0;
   transform-origin:0 0;
   background:
-    radial-gradient(1200px 500px at 50% 0%, rgba(20,52,96,.35), rgba(0,0,0,0) 70%),
-    #0a1730;
+    radial-gradient(1100px 460px at 36% 0%, rgba(28,74,132,.26), transparent 68%),
+    var(--bg-canvas);
   overflow:hidden;
 }
 
-/* 数码管字体 */
-.dg{
-  font-family:'DSEG7','Consolas',monospace;
-  color:#2ee6ff;
-  text-shadow:0 0 10px rgba(46,230,255,.55);
-  letter-spacing:1px;
-  white-space:nowrap;
-}
-
-/* ============ 面板通用 ============ */
-.panel{
-  position:absolute;
-  background:linear-gradient(180deg,rgba(14,34,62,.92) 0%,rgba(10,24,46,.92) 100%);
-  border:1px solid #1d4066;
-  box-shadow:inset 0 0 24px rgba(20,60,110,.22);
-}
-.panel-title{
-  height:34px;
-  display:flex;align-items:center;
-  padding:0 12px;
-  font-size:17px;color:#eaf3fb;font-weight:bold;letter-spacing:1px;
-  border-bottom:1px solid rgba(29,64,102,.6);
-  background:rgba(16,40,72,.5);
-}
-.pt-ico{width:14px;height:14px;margin-right:8px;color:#9fc6e8;flex:none;}
-/* 面板标题右侧的口径/业务说明文字 */
-.pt-note{margin-left:auto;font-size:12px;color:#a9c0d8;font-weight:normal;letter-spacing:0;}
-
 .chart{width:100%;height:100%;}
 
-.stat-line{font-size:17px;color:#eaf3fb;}
-.stat-line .dg{font-size:30px;margin-left:4px;}
-
-/* ============ 左列 ============ */
-.left-col{position:absolute;left:8px;top:8px;width:510px;height:718px;}
-
-.panel-user{left:0;top:0;width:510px;height:330px;}
-.user-body{display:flex;height:296px;}
-.user-left{width:262px;padding:6px 0 0 16px;}
-.user-left .stat-line{white-space:nowrap;font-size:15px;}
-.user-left .stat-line .dg{font-size:26px;}
-/* 基础信息面板放了两行文字（设备编号/电梯地址），饼图高度相应收缩 */
-#chartRegionPie{width:262px;height:240px;}
-
-.user-right{flex:1;position:relative;padding-top:2px;}
-.company-title{
+/* 统一卡片表面：克制 1px 细线 + 柔和深海暗底，告别杂乱发光角标与嵌套套娃 */
+.surface{
   position:relative;
-  width:100%;text-align:center;
-  font-size:16px;color:#eaf3fb;font-weight:bold;letter-spacing:2px;
-  margin-bottom:2px;
-}
-.company-arc{width:60px;height:12px;display:block;margin:0 auto;}
-.ring-item{position:relative;width:78px;height:78px;float:left;margin:3px 0 0 38px;}
-.ring{
-  position:absolute;inset:0;border-radius:50%;
-  background:conic-gradient(from var(--from), #38e2f4 calc(var(--p)*1%), rgba(34,68,104,.45) 0);
-  box-shadow:0 0 10px rgba(56,226,244,.25);
-}
-.ring::before{
-  content:'';position:absolute;inset:5px;border-radius:50%;
-  background:#0c2242;
-  box-shadow:inset 0 0 8px rgba(0,0,0,.5);
-}
-.ring-label{
-  position:absolute;inset:5px;border-radius:50%;
-  display:flex;flex-direction:column;align-items:center;justify-content:center;
-  line-height:1.2;
-}
-.ring-label span{font-size:12px;color:#cfe0f2;}
-.ring-label b{font-size:16px;color:#38e2f4;font-family:Consolas,monospace;}
-
-.panel-project{left:0;top:338px;width:510px;height:380px;}
-.pl-line{padding:10px 0 0 16px;}
-.project-body{display:flex;padding-top:8px;}
-/* 两个数据块各带小节标题，甲方可直接读懂横条与列表的含义 */
-.pb-col{display:flex;flex-direction:column;}
-.pb-cap{
-  height:16px;line-height:16px;flex:none;
-  font-size:12px;color:#a9c0d8;letter-spacing:1px;
-  padding-left:14px;white-space:nowrap;
-}
-#chartProjectBars{width:312px;height:280px;}
-.pb-col-list{flex:1;}
-.pb-col-list .pb-cap{padding-left:8px;}
-.proj-list{
-  width:180px;height:280px;margin:0 8px 0 0;
-  display:flex;flex-direction:column;justify-content:space-between;
-}
-.proj-list li{
-  height:26px;line-height:26px;
-  margin-bottom:2px;
-  padding-left:8px;
-  font-size:12.5px;color:#eaf6ff;
-  background:linear-gradient(90deg,#2f83c2 0%,#17446e 90%);
-  border:1px solid #3f8fc9;
-  border-radius:2px;
-  white-space:nowrap;overflow:hidden;
-  text-shadow:0 1px 2px rgba(0,0,0,.4);
+  background:linear-gradient(180deg, rgba(14,29,52,.94) 0%, rgba(10,22,40,.96) 100%);
+  border:1px solid var(--line-subtle);
+  border-radius:12px;
+  box-shadow:0 12px 32px rgba(2,8,18,.38);
+  overflow:hidden;
 }
 
-/* ============ 中部地图面板 ============ */
-.map-panel{left:526px;top:8px;width:1466px;height:718px;}
-.map-wrap{position:relative;width:820px;height:684px;float:left;}
-#chartMap{width:820px;height:684px;}
-.map-head{
-  position:absolute;left:0;right:0;top:22px;
-  text-align:center;z-index:2;pointer-events:none;
-  line-height:1.4;
+/* ============ 顶部主控栏（58px） ============ */
+.topbar{
+  height:58px;
+  padding:0 18px;
+  display:flex;align-items:center;justify-content:space-between;
+  background:rgba(9,20,38,.92);
+  border-bottom:1px solid var(--line-subtle);
 }
-.map-head b{display:block;font-size:32px;color:#fff;letter-spacing:4px;font-weight:bold;text-shadow:0 0 16px rgba(46,230,255,.35),0 2px 14px rgba(8,20,40,.85);}
-/* 平台副标题：一句话说清规模与能力，数字随 simulator 与电梯台数同步 */
-.map-sub{
-  font-size:14px;color:#cfe0f2;letter-spacing:1px;margin-top:3px;
+.tb-left,.tb-right{width:620px;display:flex;align-items:center;gap:10px;}
+.tb-right{justify-content:flex-end;}
+.tb-center{display:flex;align-items:baseline;gap:14px;}
+.tb-center h1{
+  font-size:22px;font-weight:600;letter-spacing:2px;color:#f8fafc;
 }
-/* 显式覆盖 .map-head b 的 display:block/32px，防止副标题内数字断行放大 */
-.map-sub b{
-  display:inline;font-size:15px;line-height:1;
-  color:#2ee6ff;font-family:Consolas,monospace;font-weight:bold;
-  text-shadow:0 0 8px rgba(46,230,255,.45);padding:0 2px;
-}
-.map-head span{display:block;font-size:14px;color:#a9c0d8;font-family:Consolas,monospace;letter-spacing:1px;}
-.online-duration{
-  position:absolute;left:6px;bottom:2px;
-  line-height:1.3;
-}
-.online-duration label{display:block;font-size:15px;color:#eaf3fb;}
-.online-duration .dg{font-size:30px;}
+.tb-clock{font-size:14px;color:var(--text-muted);font-family:Consolas,"Microsoft YaHei",sans-serif;}
 
-.right-stats{
-  width:630px;height:684px;float:left;
-  border-left:1px solid rgba(29,64,102,.7);
-  padding:14px 16px 0;
+/* 面包屑导航 */
+.crumb{display:inline-flex;align-items:center;gap:6px;}
+.crumb-btn{
+  height:30px;padding:0 12px;border-radius:6px;border:1px solid var(--line-subtle);
+  background:rgba(20,40,70,.55);color:var(--text-secondary);
+  font-size:14px;cursor:pointer;outline:none;transition:background .16s,color .16s,border-color .16s;
 }
-.rs-item{text-align:center;line-height:1.45;}
-.rs-item label{display:block;font-size:16px;color:#eaf3fb;}
-.rs-item .dg{font-size:25px;}
-#chartGateway{width:100%;height:190px;margin-top:2px;}
-.donuts{display:flex;height:300px;}
-.donuts .chart{width:50%;height:100%;}
+.crumb-btn:hover{background:rgba(30,62,106,.75);color:#fff;border-color:var(--line-strong);}
+.crumb-btn.active{background:rgba(56,189,248,.16);color:var(--accent);border-color:rgba(56,189,248,.45);font-weight:600;}
+.crumb-sep{color:var(--text-muted);font-size:14px;}
+.crumb-cur{font-size:15px;font-weight:600;color:#fff;}
 
-/* ============ 底部行 ============ */
-.bottom-row{position:absolute;left:8px;top:734px;width:1984px;height:252px;}
-
-.panel-sensor{left:0;top:0;width:1302px;height:252px;}
-.sensor-body{display:flex;}
-#chartSensorLine{width:872px;height:218px;}
-#chartSensorPie{width:420px;height:218px;}
-
-.panel-gauge{left:1310px;top:0;width:342px;height:252px;}
-.gauge-body{position:static;}
-#chartGauge{width:342px;height:198px;}
-.gauge-caption{
-  position:absolute;left:0;right:0;bottom:3px;
-  line-height:1.2;text-align:center;
+/* 数据源状态胶囊 */
+.src-pill{
+  display:inline-flex;align-items:center;gap:7px;
+  height:28px;padding:0 11px;border-radius:14px;
+  background:rgba(16,36,64,.75);border:1px solid var(--line-subtle);
+  font-size:13px;color:var(--text-secondary);white-space:nowrap;
 }
-.gauge-caption span{display:block;font-size:14px;color:#eaf3fb;}
-.gauge-caption .dg{font-size:22px;}
-/* 仪表盘下方补充信息行：运行轨迹 / 故障状态（落在表盘底部留空区） */
-.gauge-sub{margin-top:3px;font-size:12px;color:#9db8cf;letter-spacing:1px;}
-.gauge-sub b{color:#dfeaf5;font-weight:normal;font-family:Consolas,monospace;}
+.src-dot{width:7px;height:7px;border-radius:50%;background:var(--c-ok);flex:none;}
+.src-pill.is-loading .src-dot{background:var(--accent);animation:pulse 1.2s ease-in-out infinite;}
+.src-pill.is-sim .src-dot{background:var(--c-warn);}
+@keyframes pulse{0%,100%{opacity:.4}50%{opacity:1}}
 
-.panel-apps{left:1660px;top:0;width:324px;height:252px;}
-.apps-body{padding:6px 12px 0;}
-.apps-num{font-size:15px;color:#eaf3fb;margin:1px 0 3px;}
-.apps-num .dg{font-size:20px;}
-.pbar{
-  position:relative;height:18px;margin:0 0 5px;
-  background:rgba(120,150,180,.14);
-  border-radius:3px;overflow:hidden;
+/* 直达省份下拉与顶部工具按钮 */
+.prov-jump{
+  display:inline-flex;align-items:center;gap:8px;
+  height:32px;padding:0 10px 0 12px;border-radius:6px;
+  background:rgba(16,34,62,.8);border:1px solid var(--line-subtle);
+  font-size:13px;color:var(--text-secondary);
 }
-.pbar i{
-  position:absolute;left:0;top:0;bottom:0;border-radius:3px;
+.prov-jump select{
+  background:transparent;border:none;outline:none;color:#f1f5f9;
+  font-size:14px;font-weight:600;cursor:pointer;padding-right:4px;
 }
-.pbar.green i{background:linear-gradient(90deg,#2ea84f,#46d465);box-shadow:0 0 8px rgba(70,212,101,.45);}
-/* 待处理=需要注意：琥珀色 + 低频呼吸，提示处置仍在进行 */
-.pbar.blue i{background:linear-gradient(90deg,#cf8a2e,#f2b13c);animation:pbarBreath 3s ease-in-out infinite;}
-@keyframes pbarBreath{0%,100%{opacity:.72}50%{opacity:1}}
-.pbar span{
-  position:relative;z-index:1;
-  display:block;line-height:18px;
-  font-size:12px;color:#fff;padding-left:10px;
-  text-shadow:0 1px 2px rgba(0,0,0,.5);
+.prov-jump select option{background:#0c192d;color:#f1f5f9;}
+.tb-btn{
+  display:inline-flex;align-items:center;gap:6px;
+  height:32px;padding:0 14px;border-radius:6px;cursor:pointer;outline:none;
+  border:1px solid var(--line-subtle);background:rgba(18,38,68,.75);
+  color:#dbe8f6;font-size:14px;white-space:nowrap;
+  transition:background .16s,border-color .16s,color .16s;
 }
-.apps-bars{margin-top:4px;}
-.apps-bars li{display:flex;align-items:center;height:18px;margin-bottom:4px;}
-.apps-bars span{width:62px;font-size:12px;color:#cfe0f2;flex:none;}
-.apps-bars .track{
-  flex:1;height:8px;margin:0 8px;
-  background:rgba(120,150,180,.14);
-  border-radius:4px;overflow:hidden;
+.tb-btn:hover{background:rgba(30,64,110,.88);border-color:rgba(56,189,248,.5);color:#fff;}
+.tb-btn.is-busy{opacity:.55;cursor:wait;}
+.tb-btn-ai{
+  border-color:rgba(56,189,248,.48);background:rgba(56,189,248,.14);color:#e0f4ff;font-weight:600;
 }
-.apps-bars .track i{
-  display:block;height:100%;border-radius:4px;
-  background:linear-gradient(90deg,#1f7fae,#37c6e8);
-  box-shadow:0 0 6px rgba(55,198,232,.6);
+.tb-btn-ai:hover,.tb-btn-ai.active{background:rgba(56,189,248,.26);border-color:#7dd3fc;color:#fff;}
+.tb-btn-loc.is-located{
+  border-color:rgba(52,211,153,.45);background:rgba(52,211,153,.13);color:#a7f3d0;font-weight:600;
 }
-.apps-bars b{width:56px;font-size:12px;color:#cfe0f2;font-weight:normal;text-align:right;flex:none;}
+.tb-btn-loc.is-located:hover{background:rgba(52,211,153,.24);border-color:#6ee7b7;color:#fff;}
+.btn-ico{width:15px;height:15px;flex:none;}
+button:focus-visible,select:focus-visible{box-shadow:0 0 0 2px rgba(56,189,248,.6);}
 
-/* 返回主控台 */
-.back-home{position:fixed;top:14px;right:16px;z-index:99;display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border:1px solid rgba(127,160,190,.35);border-radius:6px;background:rgba(10,25,48,.72);color:#cfe0f2;font:12px/1 'Microsoft YaHei',sans-serif;text-decoration:none;backdrop-filter:blur(4px)}
-.back-home:hover{background:rgba(26,52,88,.9);color:#fff;border-color:rgba(143,182,214,.6)}
+/* 通用分段切换器 */
+.seg-tabs{
+  display:inline-flex;align-items:center;padding:3px;border-radius:8px;
+  background:rgba(7,17,31,.82);border:1px solid var(--line-subtle);
+}
+.seg-btn{
+  height:28px;padding:0 14px;border:none;border-radius:6px;outline:none;cursor:pointer;
+  background:transparent;color:var(--text-secondary);font-size:14px;
+  transition:background .16s,color .16s;
+}
+.seg-btn:hover{color:#fff;}
+.seg-btn.active{background:rgba(56,189,248,.2);color:#e0f4ff;font-weight:600;}
 
+/* ============ 主网格：第一眼地图 + 第二眼右侧实况 ============ */
+.main-grid{
+  position:absolute;left:16px;right:16px;top:72px;height:680px;
+  display:grid;grid-template-columns:1352px 520px;gap:16px;
+}
 
-/* 生态矩阵环形文案：缩放适配内圈，防溢出 */
-.ring-label span{font-size:12px;white-space:nowrap;text-align:center;letter-spacing:0;}
-.company-title{letter-spacing:1.5px;}
+/* --- 第一眼：大地图舞台（微经纬网格 + 同心大气光晕，消除死黑单调感） --- */
+.map-stage{
+  background:
+    radial-gradient(620px 440px at 50% 50%, rgba(28,108,184,.22), transparent 72%),
+    repeating-linear-gradient(0deg, rgba(148,184,224,.035) 0 1px, transparent 1px 48px),
+    repeating-linear-gradient(90deg, rgba(148,184,224,.035) 0 1px, transparent 1px 48px),
+    linear-gradient(180deg, #0b1930 0%, #071222 100%);
+}
+.map-stage::before{
+  content:'';position:absolute;left:50%;top:50%;width:640px;height:640px;
+  transform:translate(-50%,-50%);border-radius:50%;pointer-events:none;
+  border:1px dashed rgba(56,189,248,.11);
+  box-shadow:inset 0 0 0 110px transparent, inset 0 0 0 111px rgba(56,189,248,.07);
+}
+.map-overlay-top{
+  position:absolute;left:18px;right:18px;top:14px;z-index:5;
+  display:flex;align-items:center;justify-content:space-between;
+  pointer-events:none;
+}
+.map-overlay-top > *{pointer-events:auto;}
+.map-actions{display:flex;align-items:center;gap:12px;}
+.map-hint{
+  padding:4px 10px;border-radius:6px;font-size:12px;color:#9fb6d0;
+  background:rgba(8,19,36,.78);border:1px solid var(--line-subtle);
+}
+.drill-btn{
+  height:34px;padding:0 15px;border-radius:7px;cursor:pointer;outline:none;
+  border:1px solid rgba(56,189,248,.5);background:rgba(14,48,88,.88);
+  color:#e0f4ff;font-size:14px;font-weight:600;
+  transition:background .16s,border-color .16s,color .16s;
+}
+.drill-btn:hover{background:rgba(24,78,136,.95);border-color:#7dd3fc;color:#fff;}
 
-/* 生态矩阵第三环下移，拉开垂直留白 */
-.user-right .ring-item:last-child{margin-top:14px}
+/* 地图左右轻磨砂联动侧翼卡：填补宽屏地图两翼空白并直连交互 */
+.map-flank{
+  position:absolute;z-index:5;border-radius:10px;padding:12px 13px;
+  background:rgba(8,20,38,.78);border:1px solid var(--line-subtle);
+  backdrop-filter:blur(8px);
+}
+.map-flank-left{left:18px;top:64px;width:236px;}
+.map-flank-right{right:18px;top:64px;width:222px;}
+.mf-head{
+  display:flex;align-items:baseline;justify-content:space-between;
+  padding-bottom:8px;margin-bottom:8px;border-bottom:1px solid var(--line-subtle);
+}
+.mf-head b{font-size:14px;font-weight:600;color:#f1f5f9;}
+.mf-head span{font-size:12px;color:var(--text-muted);}
+.mf-group-lbl{
+  font-size:11px;color:var(--text-muted);letter-spacing:.5px;
+  margin:8px 0 5px;
+}
+.mf-group-lbl:first-child{margin-top:0;}
+.mf-rank-list{display:flex;flex-direction:column;gap:5px;}
+.mf-rank-list li{
+  display:flex;align-items:center;gap:8px;height:30px;padding:0 8px;border-radius:6px;
+  background:rgba(14,32,58,.68);border:1px solid transparent;cursor:pointer;
+  font-size:13px;transition:background .15s,border-color .15s;
+}
+.mf-rank-list li:hover{background:rgba(24,54,94,.88);border-color:var(--line-strong);}
+.mf-rank-list li.active{background:rgba(56,189,248,.16);border-color:rgba(56,189,248,.5);}
+.mf-dot{width:7px;height:7px;border-radius:50%;flex:none;}
+.mf-city{color:#e2eefb;font-weight:600;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.mf-val{font-weight:700;font-size:13px;white-space:nowrap;}
+
+.mf-quick-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;}
+.mf-qbtn{
+  height:28px;border-radius:6px;border:1px solid rgba(148,184,224,.16);
+  background:rgba(14,32,58,.72);color:#cbd5e1;font-size:12px;cursor:pointer;outline:none;
+  transition:background .15s,border-color .15s,color .15s;
+}
+.mf-qbtn:hover{background:rgba(30,66,114,.9);border-color:rgba(56,189,248,.5);color:#fff;}
+.mf-qbtn.active{background:rgba(56,189,248,.22);border-color:#38bdf8;color:#fff;font-weight:600;}
+
+.mf-legend-wrap{margin-top:12px;padding-top:10px;border-top:1px solid var(--line-subtle);}
+.mf-leg-title{font-size:12px;color:var(--text-muted);margin-bottom:7px;}
+.mf-leg-list{display:grid;grid-template-columns:1fr 1fr;gap:6px 8px;}
+.mf-leg-item{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text-secondary);white-space:nowrap;}
+.mf-leg-item i{width:11px;height:9px;border-radius:2px;flex:none;display:inline-block;}
+
+/* 地图左下角精简宏观条 */
+.macro-strip{
+  position:absolute;left:18px;bottom:16px;z-index:5;
+  display:flex;align-items:center;gap:20px;
+  padding:10px 18px;border-radius:9px;
+  background:rgba(8,19,36,.84);border:1px solid var(--line-subtle);
+  backdrop-filter:blur(8px);
+}
+.ms-item{display:flex;flex-direction:column;gap:2px;}
+.ms-item + .ms-item{padding-left:20px;border-left:1px solid var(--line-subtle);}
+.ms-item span{font-size:12px;color:var(--text-muted);}
+.ms-item b{font-size:16px;font-weight:600;color:#f1f5f9;white-space:nowrap;}
+.ms-item b.ok{color:var(--c-ok);}
+
+/* --- 第二眼：右侧聚焦城深度实况卡 --- */
+.inspector{
+  padding:18px 20px 14px;
+  display:flex;flex-direction:column;
+}
+.ins-hero{padding-bottom:14px;border-bottom:1px solid var(--line-subtle);}
+.ih-top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;}
+.ih-city{font-size:28px;font-weight:700;color:#fff;line-height:1.15;}
+.ih-meta{font-size:13px;color:var(--text-muted);margin-top:3px;}
+.ih-drill{
+  height:28px;padding:0 11px;border-radius:6px;cursor:pointer;outline:none;
+  border:1px solid rgba(56,189,248,.4);background:rgba(56,189,248,.12);
+  color:#7dd3fc;font-size:13px;font-weight:600;white-space:nowrap;
+  transition:background .16s,color .16s;
+}
+.ih-drill:hover{background:rgba(56,189,248,.24);color:#fff;}
+.ih-drill[hidden]{display:none;}
+
+.ih-main{display:flex;align-items:center;gap:14px;margin-top:12px;}
+.ih-ico{width:54px;height:54px;flex:none;display:flex;align-items:center;justify-content:center;}
+.ih-ico svg{width:52px;height:52px;}
+.ih-temp-num{display:flex;align-items:flex-start;line-height:1;}
+.ih-temp-num b{font-size:58px;font-weight:700;letter-spacing:-2px;color:#fff;}
+.ih-temp-num i{font-style:normal;font-size:28px;font-weight:600;color:var(--accent);margin-top:4px;}
+.ih-facts{
+  margin-left:auto;display:flex;flex-direction:column;align-items:flex-end;gap:4px;
+  font-size:14px;color:var(--text-secondary);
+}
+.ih-facts strong{font-size:17px;color:#fff;font-weight:600;}
+.ih-facts b{color:#e2eefb;font-weight:600;}
+
+/* B. 核心 AQI + 迷你风向罗盘 */
+.ins-core{
+  display:grid;grid-template-columns:1.15fr 1fr;gap:16px;
+  padding:14px 0;border-bottom:1px solid var(--line-subtle);
+}
+.core-aqi{padding-right:14px;border-right:1px solid var(--line-subtle);display:flex;flex-direction:column;justify-content:space-between;}
+.core-label{display:flex;align-items:center;justify-content:space-between;font-size:13px;color:var(--text-muted);}
+.aqi-badge{
+  padding:2px 8px;border-radius:4px;font-size:12px;font-weight:700;
+  background:rgba(52,211,153,.18);color:var(--c-ok);
+}
+.aqi-nums{display:flex;align-items:baseline;gap:10px;margin:6px 0 8px;}
+.aqi-nums b{font-size:32px;font-weight:700;line-height:1;color:var(--c-ok);}
+.aqi-nums span{font-size:13px;color:var(--text-secondary);line-height:1.35;}
+.aqi-nums strong{color:#f1f5f9;font-weight:600;}
+.aqi-bar-wrap{position:relative;height:8px;}
+.aqi-spectrum{
+  height:6px;border-radius:3px;
+  background:linear-gradient(90deg, #34d399 0%, #eab308 26%, #f97316 48%, #ef4444 68%, #a855f7 86%, #be123c 100%);
+  opacity:.85;
+}
+.aqi-marker{
+  position:absolute;top:-3px;width:12px;height:12px;border-radius:50%;
+  transform:translateX(-50%);background:#fff;border:2px solid #07111f;
+  box-shadow:0 0 8px rgba(255,255,255,.8);transition:left .35s ease;
+}
+
+.core-wind{display:flex;align-items:center;gap:12px;}
+.mini-compass{width:76px;height:76px;flex:none;}
+.compass-needle{transform-origin:40px 40px;transition:transform .5s cubic-bezier(.22,1,.36,1);}
+.wind-facts{display:flex;flex-direction:column;gap:3px;min-width:0;}
+.wind-val{font-size:22px;font-weight:700;color:#f1f5f9;line-height:1.15;}
+.wind-sub{font-size:13px;color:var(--text-secondary);}
+.wind-rain{font-size:12px;color:var(--text-muted);margin-top:2px;}
+.wind-rain b{color:#7dd3fc;font-weight:600;}
+
+/* C. 出行建议条 */
+.ins-advice{
+  display:flex;align-items:center;gap:10px;
+  margin-top:12px;padding:9px 12px;border-radius:8px;
+  background:rgba(20,42,74,.65);border:1px solid var(--line-subtle);
+}
+.adv-score{
+  flex:none;padding:2px 8px;border-radius:5px;
+  font-size:13px;font-weight:700;color:#07111f;background:var(--c-ok);
+}
+.adv-score.mid{background:var(--c-warn);}
+.adv-score.bad{background:var(--c-err);color:#fff;}
+.ins-advice p{font-size:13px;color:#dbe8f6;line-height:1.35;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+
+/* D. 6 项污染物 + UV 紧凑网格 */
+.ins-pollutants{
+  display:grid;grid-template-columns:repeat(4,1fr);gap:8px;
+  margin-top:12px;padding-bottom:12px;border-bottom:1px solid var(--line-subtle);
+}
+.pol-cell{
+  padding:6px 8px;border-radius:6px;background:rgba(9,22,40,.72);
+  border:1px solid rgba(148,184,224,.1);
+}
+.pol-top{display:flex;justify-content:space-between;align-items:baseline;font-size:12px;color:var(--text-muted);}
+.pol-top b{font-size:14px;color:#f1f5f9;font-weight:600;}
+.pol-track{height:3px;margin-top:5px;border-radius:2px;background:rgba(148,184,224,.14);overflow:hidden;}
+.pol-track i{display:block;height:100%;border-radius:2px;background:#38bdf8;}
+
+/* E. 右侧底部速切列表 */
+.ins-list-box{flex:1;display:flex;flex-direction:column;margin-top:12px;min-height:0;}
+.il-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;}
+.il-title{font-size:14px;font-weight:600;color:#dbe8f6;}
+.mini-tabs{display:inline-flex;gap:4px;}
+.mt-btn{
+  height:24px;padding:0 9px;border-radius:5px;border:1px solid transparent;
+  background:transparent;color:var(--text-muted);font-size:13px;cursor:pointer;outline:none;
+  transition:background .15s,color .15s;
+}
+.mt-btn:hover{color:#fff;}
+.mt-btn.active{background:rgba(56,189,248,.16);border-color:rgba(56,189,248,.4);color:#7dd3fc;font-weight:600;}
+
+.city-list{display:flex;flex-direction:column;gap:6px;flex:1;overflow:hidden;}
+.city-list li{
+  height:32px;padding:0 10px;border-radius:6px;
+  display:flex;align-items:center;gap:10px;
+  background:rgba(12,28,52,.72);border:1px solid transparent;
+  font-size:14px;cursor:pointer;transition:background .15s,border-color .15s;
+}
+.city-list li:hover{background:rgba(22,48,84,.88);border-color:var(--line-strong);}
+.city-list li.selected{background:rgba(56,189,248,.16);border-color:rgba(56,189,248,.55);}
+.cl-tag{
+  flex:none;width:66px;text-align:center;padding:2px 0;border-radius:4px;
+  font-size:12px;font-weight:600;background:rgba(148,184,224,.14);color:#cbd5e1;
+}
+.cl-tag.err{background:rgba(239,68,68,.22);color:#fca5a5;}
+.cl-tag.warn{background:rgba(245,158,11,.22);color:#fcd34d;}
+.cl-tag.ok{background:rgba(52,211,153,.18);color:#6ee7b7;}
+.cl-tag.info{background:rgba(56,189,248,.18);color:#7dd3fc;}
+.cl-name{width:76px;font-weight:600;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.cl-bar{flex:1;height:5px;border-radius:3px;background:rgba(148,184,224,.12);overflow:hidden;}
+.cl-bar i{display:block;height:100%;border-radius:3px;}
+.cl-note{flex:1;font-size:13px;color:var(--text-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.cl-val{width:84px;text-align:right;font-weight:600;color:#e2eefb;white-space:nowrap;}
+
+/* ============ 第三眼：底部 24h 宽幅趋势 + 宏观概览 ============ */
+.bottom-grid{
+  position:absolute;left:16px;right:16px;top:768px;height:296px;
+  display:grid;grid-template-columns:1352px 520px;gap:16px;
+}
+
+.forecast-panel{padding:14px 18px 10px;display:flex;flex-direction:column;}
+.fp-head{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:4px;}
+.fp-title-wrap{display:flex;align-items:center;gap:12px;}
+.fp-title-wrap h2{font-size:17px;font-weight:600;color:#fff;white-space:nowrap;}
+.fp-tag{
+  padding:2px 8px;border-radius:4px;font-size:12px;
+  background:rgba(56,189,248,.14);color:#7dd3fc;border:1px solid rgba(56,189,248,.32);
+}
+.fp-stats{display:flex;align-items:center;gap:18px;margin-left:10px;font-size:13px;color:var(--text-muted);}
+.fp-stats b{color:#e2eefb;font-weight:600;margin-left:3px;}
+.fp-stats em{color:#7dd3fc;}
+.fp-chart{flex:1;min-height:0;}
+.wx-tip-ico{display:inline-flex;align-items:center;width:18px;height:18px;flex:none;}
+.wx-tip-ico svg{width:18px;height:18px;display:block;}
+
+/* 右下宏观空气与片区均温概览 */
+.overview-panel{padding:14px 20px 14px;display:flex;flex-direction:column;justify-content:space-between;}
+.ov-head{display:flex;align-items:baseline;justify-content:space-between;}
+.ov-head h2{font-size:16px;font-weight:600;color:#fff;}
+.ov-sub{font-size:13px;color:var(--text-muted);}
+
+.ov-aqi-block{margin-top:6px;}
+.ov-aqi-bar{display:flex;height:10px;border-radius:5px;overflow:hidden;gap:2px;background:rgba(148,184,224,.1);}
+.ov-aqi-bar i{display:block;height:100%;}
+.ov-aqi-legend{display:flex;justify-content:space-between;margin-top:6px;font-size:13px;color:var(--text-secondary);}
+.ov-aqi-legend span{display:inline-flex;align-items:center;gap:5px;}
+.ov-aqi-legend i{width:8px;height:8px;border-radius:50%;display:inline-block;}
+.ov-aqi-legend b{color:#fff;font-weight:600;}
+
+.ov-sky-row{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px;}
+.sky-chip{
+  padding:5px 8px;border-radius:6px;background:rgba(10,24,44,.75);border:1px solid rgba(148,184,224,.1);
+  display:flex;align-items:center;justify-content:space-between;font-size:13px;color:var(--text-secondary);
+}
+.sky-chip b{color:#fff;font-weight:600;}
+
+.ov-region-bars{display:flex;flex-direction:column;gap:6px;margin-top:8px;}
+.ov-region-bars li{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--text-secondary);}
+.ov-region-bars span{width:72px;flex:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.ov-region-bars .track{flex:1;height:7px;border-radius:4px;background:rgba(148,184,224,.12);overflow:hidden;}
+.ov-region-bars .track i{display:block;height:100%;border-radius:4px;}
+.ov-region-bars b{width:54px;text-align:right;font-weight:600;color:#f1f5f9;flex:none;}
+
+/* ============ 侧滑 AI 气象语言助手抽屉 ============ */
+.ai-drawer{
+  position:absolute;top:72px;right:16px;bottom:16px;width:520px;z-index:30;
+  display:flex;flex-direction:column;
+  background:linear-gradient(180deg, rgba(11,24,44,.98) 0%, rgba(8,18,34,.99) 100%);
+  border:1px solid rgba(56,189,248,.38);
+  box-shadow:-12px 0 36px rgba(2,8,20,.65);
+  opacity:0;transform:translateX(28px);pointer-events:none;
+  transition:opacity .2s ease,transform .22s cubic-bezier(.22,1,.36,1);
+}
+.ai-drawer.open{opacity:1;transform:translateX(0);pointer-events:auto;}
+.ai-head{
+  padding:16px 18px 12px;border-bottom:1px solid var(--line-subtle);
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+}
+.ai-title-box{display:flex;flex-direction:column;gap:3px;min-width:0;}
+.ai-title-box h2{font-size:18px;font-weight:700;color:#fff;}
+.ai-ctx{font-size:12px;color:#7dd3fc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.ai-head-actions{display:flex;align-items:center;gap:8px;flex:none;}
+.ai-icon-btn{
+  height:28px;padding:0 10px;border-radius:6px;cursor:pointer;outline:none;
+  border:1px solid var(--line-subtle);background:rgba(16,34,62,.75);
+  color:var(--text-secondary);font-size:13px;transition:background .15s,color .15s,border-color .15s;
+}
+.ai-icon-btn:hover{background:rgba(30,64,110,.85);color:#fff;}
+.ai-icon-btn.active{background:rgba(52,211,153,.16);border-color:rgba(52,211,153,.45);color:#6ee7b7;font-weight:600;}
+
+.ai-guard-note{
+  margin:10px 18px 0;padding:7px 11px;border-radius:6px;
+  background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.28);
+  font-size:12px;color:#fcd34d;line-height:1.4;
+}
+
+.ai-chips{
+  padding:10px 18px 8px;display:flex;flex-wrap:wrap;gap:7px;
+  border-bottom:1px solid var(--line-subtle);
+}
+.ai-chip{
+  height:28px;padding:0 10px;border-radius:14px;cursor:pointer;outline:none;
+  border:1px solid rgba(56,189,248,.32);background:rgba(16,38,68,.75);
+  color:#cbd5e1;font-size:12px;transition:background .15s,color .15s,border-color .15s;
+}
+.ai-chip:hover{background:rgba(56,189,248,.22);border-color:#7dd3fc;color:#fff;}
+
+.ai-messages{
+  flex:1;min-height:0;overflow-y:auto;padding:14px 18px;
+  display:flex;flex-direction:column;gap:12px;
+}
+.ai-messages::-webkit-scrollbar{width:6px;}
+.ai-messages::-webkit-scrollbar-thumb{background:rgba(148,184,224,.24);border-radius:3px;}
+.ai-messages::-webkit-scrollbar-track{background:transparent;}
+
+.ai-msg{display:flex;flex-direction:column;gap:4px;max-width:90%;}
+.ai-msg.user{align-self:flex-end;align-items:flex-end;}
+.ai-msg.assistant{align-self:flex-start;align-items:flex-start;}
+.ai-bubble{
+  padding:10px 13px;border-radius:10px;font-size:14px;line-height:1.55;
+  word-break:break-word;white-space:pre-wrap;
+}
+.ai-msg.user .ai-bubble{
+  background:rgba(56,189,248,.2);border:1px solid rgba(56,189,248,.42);color:#f8fafc;
+  border-bottom-right-radius:3px;
+}
+.ai-msg.assistant .ai-bubble{
+  background:rgba(16,34,62,.88);border:1px solid var(--line-subtle);color:#e2eefb;
+  border-bottom-left-radius:3px;
+}
+.ai-msg.blocked .ai-bubble{
+  background:rgba(245,158,11,.12);border-color:rgba(245,158,11,.42);color:#fde68a;
+}
+.ai-msg-meta{
+  display:flex;align-items:center;gap:8px;font-size:11px;color:var(--text-muted);
+}
+.ai-speak-btn{
+  border:none;background:transparent;color:#7dd3fc;font-size:12px;cursor:pointer;padding:0;
+}
+.ai-speak-btn:hover{color:#fff;text-decoration:underline;}
+
+.ai-form{
+  padding:12px 16px 14px;border-top:1px solid var(--line-subtle);
+  display:flex;align-items:center;gap:8px;background:rgba(8,19,36,.92);
+}
+.ai-mic-btn{
+  width:38px;height:38px;border-radius:8px;flex:none;cursor:pointer;outline:none;
+  display:flex;align-items:center;justify-content:center;
+  border:1px solid var(--line-subtle);background:rgba(16,36,64,.82);color:#cbd5e1;
+  transition:background .15s,border-color .15s,color .15s;
+}
+.ai-mic-btn svg{width:17px;height:17px;}
+.ai-mic-btn:hover{border-color:#7dd3fc;color:#fff;}
+.ai-mic-btn.listening{
+  background:rgba(239,68,68,.26);border-color:#ef4444;color:#fca5a5;
+  animation:pulse 1s ease-in-out infinite;
+}
+.ai-mic-btn:disabled{opacity:.38;cursor:not-allowed;}
+.ai-form input{
+  flex:1;height:38px;padding:0 12px;border-radius:8px;outline:none;
+  border:1px solid var(--line-subtle);background:rgba(12,26,48,.92);
+  color:#f8fafc;font-size:14px;transition:border-color .15s;
+}
+.ai-form input::placeholder{color:var(--text-muted);}
+.ai-form input:focus{border-color:rgba(56,189,248,.65);}
+.ai-send-btn{
+  height:38px;padding:0 16px;border-radius:8px;border:none;outline:none;cursor:pointer;
+  background:#0284c7;color:#fff;font-size:14px;font-weight:600;flex:none;
+  transition:background .15s;
+}
+.ai-send-btn:hover{background:#0ea5e9;}
+.ai-send-btn:disabled{opacity:.5;cursor:wait;}
+
+/* ============ file:// 本地打开自动引导条 ============ */
+.file-banner{
+  position:absolute;left:50%;top:64px;transform:translateX(-50%);z-index:45;
+  display:flex;align-items:center;gap:12px;
+  padding:8px 14px;border-radius:8px;
+  background:rgba(12,30,56,.96);border:1px solid rgba(56,189,248,.55);
+  box-shadow:0 10px 28px rgba(2,8,20,.6);
+  font-size:13px;color:#e2eefb;white-space:nowrap;
+}
+.file-banner[hidden]{display:none;}
+.file-banner b{color:#7dd3fc;font-weight:600;}
+.fb-btn{
+  height:26px;padding:0 10px;border-radius:5px;border:1px solid rgba(56,189,248,.5);
+  background:rgba(56,189,248,.18);color:#e0f4ff;font-size:12px;font-weight:600;cursor:pointer;
+}
+.fb-btn:hover{background:rgba(56,189,248,.32);color:#fff;}
+.fb-close{
+  width:24px;height:24px;border-radius:5px;border:none;background:transparent;
+  color:var(--text-muted);font-size:16px;line-height:1;cursor:pointer;
+}
+.fb-close:hover{color:#fff;background:rgba(148,184,224,.15);}
