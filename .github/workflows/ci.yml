@@ -1,0 +1,53 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Lint, Typecheck & Unit Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Python bytecode compile & static lint
+        run: |
+          python -m py_compile server.py backend_llm.py desktop_app.py build_exe.py tests/test_backend.py
+          python -m pip install --quiet ruff
+          ruff check --select E9,F63,F7,F82,F401 server.py backend_llm.py desktop_app.py build_exe.py tests/test_backend.py
+
+      - name: Run Python backend unit & HTTP security tests
+        run: python -m unittest discover -s tests -v
+
+      - name: JavaScript syntax check & frontend/hygiene tests
+        run: |
+          node --check js/weather-api.js
+          node --check js/dashboard.js
+          node --check tests/test_weather_api.js
+          node tests/test_weather_api.js
+
+      - name: Verify required static build assets
+        run: |
+          for f in index.html css/style.css vendor/echarts.min.js vendor/china.js vendor/shandong.js vendor/shandong.json; do
+            test -s "$f" || { echo "Missing or empty asset: $f"; exit 1; }
+          done
