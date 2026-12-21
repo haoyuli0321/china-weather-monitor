@@ -1,80 +1,172 @@
-# 电梯运行状态监测大屏 · 独立版（模拟数据演示）
+# 中国实时气象与空气质量监测平台
 
-从 `yptKJ` 工业物联网仿真监控平台剥离的「云端数据大屏」页面，按甲方提供的《电梯运行状态监测平台》截图改造为**电梯运行监测主题**的纯前端演示大屏，可脱离主平台单独运行。
+[![License: MIT](https://img.shields.io/badge/License-MIT-38bdf8.svg)](./LICENSE)
+[![Zero Build](https://img.shields.io/badge/Frontend-Vanilla%20HTML%2FCSS%2FJS-34d399.svg)](#技术栈)
+[![Python 3.8+](https://img.shields.io/badge/Backend-Python%203.8%2B%20Stdlib-60a5fa.svg)](#快速启动)
 
-页面为 1920×1080 大屏布局：左侧电梯基础信息 / 运行统计，中部电梯在线分布地图与电梯统计（状态分布、电梯分布、电梯类型），底部运行监测曲线、实时监测速度仪表盘、报警统计。
-
----
-
-## 特别说明（项目性质与数据口径）
-
-- 本项目是**纯前端可视化模拟页面**：所有电梯数据（运行次数、速度、加速度、振动、报警等）均由前端 JavaScript 随机生成或本地配置，**不连接任何真实电梯设备、传感器、后端接口或数据库**。
-- 甲方截图仅作为**业务名称、监测指标、模块文字、图表标题/图例、数据单位**的参考，不构成源代码或数据来源。
-- 演示、汇报或提交材料时，请如实说明其为**软件仿真 / 演示数据**，不得描述为真实电梯采集结果。
-
-## 模拟数据的业务对应关系（保持一致）
-
-- 本机（教学楼1号电梯，设备编号 OC1703020001）：运行次数 765 次 / 29 天 ≈ 日均 27 次；有效运行时间 0天5时4分52秒；报警次数 0；故障状态：无；上行峰值 0.950m/s²、下降峰值 1.006m/s²。
-- 全平台：电梯 1,286 台、传感器 9,002 个（每台 7 个，1,286×7）；状态分布（运行中/停止/故障/检修）、电梯类型（客梯/扶梯/货梯/医用梯/别墅梯）、楼宇分布之和均等于 1,286。
-- 报警统计：各类型报警之和 = 报警总数；已处理 + 待处理 = 报警总数；处理记录数 = 已处理。
-- 运行曲线为 x/y/z 轴加速度与 x/y/z 轴振动 6 通道（m/s²），带起步—平稳—到站包络并随机游走，具有连续性。
+一套**零前端构建依赖、纯原生 1920×1080（16:9）实时气象与空气质量监测大屏**：直连免费免 Key 的 **Open-Meteo** 实时接口，支持**全国 34 个省级行政区全量下钻**查看省内地市/区县实况与真实 24 小时温度/降水/PM2.5 曲线，并内置**后端私密代理 + 双层天气专属硬拦截的 AI 气象语言助手**。
 
 ---
 
-## 一、目录结构
+## 界面预览
 
+> 可将运行截图保存至 `docs/preview.png`（全国主视图）与 `docs/preview-province.png`（省级下钻视图）自动展示：
+
+![中国实时气象与空气质量监测大屏预览](./docs/preview.png)
+
+---
+
+## 核心特性
+
+- **进入自动定位 + 全国 34 省全量下钻**：
+  - 首次进入自动通过后端 `/api/locate` 静默识别国内所在省/市/区并直达本地气象视图（点击顶栏定位按钮或按 `L` 支持浏览器高精度定位，断网或海外环境自动回退全国 34 省视图）；
+  - 山东读取本地离线 [vendor/shandong.js](./vendor/shandong.js)，其余 33 省由 [server.py](./server.py) 同源 `/api/geo/<adcode>` 代理拉取并缓存；海南主图自动聚焦本岛 18 市县，上海/北京/天津/重庆等高密主城区启用通用 2D 防重叠排布器与细指引线；
+  - 单击选省查实况、再点一次/双击省份/右上角按钮/顶栏下拉均可直达省内地图，按 `Esc` 一键返回全国。
+- **三段式清晰视觉动线**：
+  - **第一眼（左中 `1352×680` 大地图）**：真实气象冷暖 / 国标 AQI / 实况风速三图层热力着色，全国 34 省统一常驻省名与实况数值，左右轻磨砂侧翼联动展示冷暖/污染极值 TOP 与热门省份直达，底部收敛一行宏观实况条。
+  - **第二眼（右侧 `520×680` 单城深度实况卡）**：大号实时气温领衔 + 中国 **HJ 633-2012** 国标 AQI 光谱条 + 16 方位 SVG 风向罗盘 + 一句话出行舒适度建议 + 8 格污染物/UV 指标 + 极值/排行速切榜。
+  - **第三眼（底部 `1352×296` 宽幅 24h 曲线 + `520×296` 宏观概览）**：真实 24 小时逐时「气温与降水 / PM2.5 与湿度 / 24h 风速」三模式切换，时间轴与悬停提示同步展示昼夜逐时天气矢量图标（晴/晴夜/多云/阴/雾霾/雨/雪/雷雨），右侧无重复汇总空气等级构成、天气现象与片区均温对比。
+- **后端私有 AI 气象语言助手**：
+  - 顶栏按 `A` 或点击「AI 气象助手」滑出右侧抽屉，不遮挡地图与 24h 曲线；支持文字提问、中文语音输入与语音播报，自动同步当前聚焦城市与全屏实时气象上下文。
+  - 兼容小米 MiMo OpenAI 协议接口，密钥完全保存在后端 `.env` / 环境变量中；[server.py](./server.py) 强制拦截 `.py` / `.env` / `.bat` 下载请求，前端零密钥暴露。
+  - **双层天气专属硬拦截**：后端代码门卫先过滤一切非天气与越狱提问（直接拒答、零 Token 消耗），通过后再由后端锁定 System Prompt 约束模型仅回答气象与穿衣出行话题。
+- **断网零白屏兜底**：Open-Meteo 请求超时或离线时自动按经纬度、海拔与月份合成连贯气候数据，并在顶栏如实标注数据源状态，随时按 `R` 重连实况。
+
+---
+
+## 架构与数据流
+
+```mermaid
+flowchart LR
+    UI["浏览器大屏 1920x1080<br/>index.html / dashboard.js / weather-api.js"]
+    SRV["本地零依赖服务<br/>server.py"]
+    LLM["后端私有门卫与模型代理<br/>backend_llm.py"]
+    OM["Open-Meteo 免费 API<br/>Forecast + Air Quality"]
+    DV["阿里云 DataV.GeoAtlas<br/>34 省地市 GeoJSON"]
+    MIMO["小米 MiMo API<br/>(服务端 .env 私有密钥)"]
+
+    UI -- "批量实况 & 单城 24h 逐时预报" --> OM
+    UI -- "GET /api/geo/{adcode}" --> SRV
+    SRV -- "首次拉取 + 本地磁盘缓存" --> DV
+    UI -- "POST /api/assistant (仅传问题+天气上下文)" --> SRV
+    SRV --> LLM
+    LLM -- "1. 非天气/越狱硬拦截直接拒答<br/>2. 通过后注入锁定 System Prompt" --> MIMO
 ```
-XINDALU/
-├── index.html                    页面结构（零构建，原生 HTML）
-├── css/style.css                 全部样式（含 @font-face 数码管字体）
-├── js/dashboard.js               图表初始化、地图与仪表盘逻辑
-├── js/simulator.js               演示数值动效推进（电梯模拟数据引擎）
-├── vendor/echarts.min.js         本地离线 ECharts（无 CDN 依赖）
-├── vendor/shandong.js            山东省 GeoJSON（DataV 370000，挂载为 window.SHANDONG_GEO）
-├── vendor/shandong.json          同一份山东地图数据的 JSON 副本（页面未直接引用，保留备查）
-├── vendor/china.js               中国地图 GeoJSON，挂载为 window.CHINA_GEO（2026-11-18 起页面改用山东地图，保留备查）
-├── vendor/china.json             同一份中国地图数据的 JSON 副本（页面未直接引用，保留备查）
-├── vendor/DSEG7Classic-Bold.woff2 数码管字体
-├── server.py                     零依赖静态服务器（复刻原平台的安全响应头）
-├── start.bat                     Windows 一键启动
+
+---
+
+## 目录结构
+
+```text
+.
+├── index.html                    1920×1080 大屏页面结构（零构建原生 HTML）
+├── css/
+│   └── style.css                 沉静气象暗色视觉系统与侧滑 AI 抽屉样式
+├── js/
+│   ├── weather-api.js            Open-Meteo 批量/24h 请求、国标 AQI、省级 Geo 加载与降级引擎
+│   └── dashboard.js              双层地图渲染、34 省下钻、全屏联动与语音/语言助手交互
+├── vendor/
+│   ├── echarts.min.js            本地离线 ECharts
+│   ├── china.js                  全国 34 省 GeoJSON（DataV 100000）
+│   ├── shandong.js               山东 16 地市 GeoJSON（DataV 370000）
+│   └── shandong.json             山东代理本地副本（其余省份自动缓存至 vendor/provinces/）
+├── server.py                     Python 标准库服务（静态服务 + /api/geo + /api/locate + /api/ping + /api/assistant + 防下载保护）
+├── backend_llm.py                后端私有小米 MiMo 接入与双层天气专属硬拦截器
+├── desktop_app.py                原生 Windows Edge WebView2 桌面软件入口（无黑框，关闭自动停服）
+├── build_exe.py                  纯标准库 .ico 图标生成与 PyInstaller 独立 .exe 构建脚本
+├── build_exe.bat                 Windows 一键打包独立桌面软件脚本
+├── tests/
+│   ├── test_backend.py           Python 后端门卫、定位接口、HTTP 安全头与打包辅助单测
+│   └── test_weather_api.js       Node.js AQI 算法、断网降级、定位匹配、DOM 契约与卫生防泄漏测试
+├── .github/workflows/ci.yml      GitHub Actions 自动检查与单元测试工作流
+├── .env.example                  后端环境变量配置模板（复制为 .env 填入密钥）
+├── .gitignore                    忽略缓存、本地密钥与动态下载的省级 GeoJSON
+├── start.bat                     Windows 一键启动脚本
+├── LICENSE                       MIT 开源协议
 └── README.md
 ```
 
-## 二、运行方式
+---
 
-**方式一：双击 `start.bat`**（自动选用 `python` 或 `py -3`）
+## 快速启动
 
-**方式二：命令行**
+### 1. 基础启动（免配置即可查看全国与省级实时气象）
+
+需要 **Python 3.8+**（无需 `pip install` 任何第三方依赖）：
 
 ```bash
-python server.py                 # 默认 http://127.0.0.1:8020/
-python server.py --port 8080     # 换端口
-python server.py --host 0.0.0.0  # 允许局域网访问
+python server.py
+# 默认启动在 http://127.0.0.1:8020/
+# 可选指定端口：python server.py --port 8080
 ```
 
-**方式三：任意静态服务器指向本目录**
+Windows 用户也可直接双击 [start.bat](./start.bat) 自动启动服务并用 Edge/Chrome 全屏打开。
 
-注意：页面用内联 `style` 属性驱动 3 个环形进度与若干进度条，自建服务器时不要用禁止内联样式属性的 CSP 策略，否则这些图形不显示。
+### 打包为独立 Windows 桌面软件（`.exe`）
 
-`server.py` 默认绑定 `127.0.0.1:8020`，并复刻了主平台的响应头：`Content-Security-Policy`（保留 `style-src-attr 'unsafe-inline'`）、`X-Content-Type-Options`、`X-Frame-Options`、`Referrer-Policy`、`Permissions-Policy`、`Cross-Origin-*`，静态资源 `max-age=300`、页面 `no-cache`，不列目录。
+项目已内置原生桌面壳 [desktop_app.py](./desktop_app.py)（基于 Windows 自带 Edge WebView2，无黑框、约 15~20 MB，关闭窗口自动释放端口）与一键打包脚本 [build_exe.bat](./build_exe.bat)：
 
-## 三、与主项目的关系
+```powershell
+# 双击 build_exe.bat 或在 PowerShell 执行：
+.\build_exe.bat
+# 产物输出至：dist\中国气象监测平台.exe
+```
 
-| 项目 | 说明 |
+> 出于安全原则，打包脚本**不会**把 `.env` 密钥写进 `.exe` 内部；需要启用小米 MiMo AI 时，把 `.env` 放在 `.exe` 同级目录即可生效，单独分发 `.exe` 零密钥泄漏风险。
+
+### 2. 配置小米 MiMo API（可选，启用 AI 气象大模型）
+
+未配置密钥时，AI 气象助手默认使用内置本地气象引擎回答（非天气问题拦截同样生效）。如需接入小米 MiMo：
+
+```bash
+cp .env.example .env
+```
+
+编辑 `.env`（已被 `.gitignore` 忽略，不会进入 Git 仓库）：
+
+```env
+MIMO_API_KEY=你的小米MiMo_API_Key
+# 按量付费 Key (sk- 开头) 自动走 https://api.xiaomimimo.com/v1
+# Token Plan Key (tp-/ttp- 开头) 自动走 https://token-plan-cn.xiaomimimo.com/v1
+```
+
+保存后重启 `server.py` / `start.bat` 即可生效。
+
+### 3. 快捷键
+
+| 快捷键 | 功能 |
 |---|---|
-| 来源 | `D:\Desktop\yptKJ\static\nlecloud\`（主平台中挂载为 `/nlecloud`） |
-| 复制内容 | `index.html`、`css/`、`js/`、`vendor/` 原样复制 |
-| 历史改动 | ① 移除「返回监控中心」按钮（原 `href="/"` 指向主平台首页，独立目录中无对应页面；`css` 中 `.back-home` 样式保留，可随时恢复）② 新增 `server.py`、`start.bat`、`README.md` |
-| 主题改造（2026-11-16） | 按甲方截图将业务主题由物联网设备统计改为电梯运行状态监测：替换全部业务文字/指标/单位，模拟数据调整为电梯口径（见上方「数据的业务对应关系」），页面布局、图表类型与动效机制沿用原项目。其中右侧状态柱状图按新业务需要**恢复显示分类文字**（原 2026-11-05 的隐藏要求针对旧的网关分类名）。 |
-| 地图改造（2026-11-18） | 中央地图由全国改为**山东省独立地图**：数据取自阿里云 DataV.GeoAtlas（370000，含地级市边界，离线保存于 `vendor/shandong.js`）；地图放大居中（约占容器宽 95%、高 78%）；蓝色重点监测电梯坐标直接取自 GeoJSON 各市 center，黄色普通设备点逐市按市域边界随机生成、全部落在省内（约 210 个模拟点）；移除南海诸岛小窗；城市标注错开方向避免重叠。所有设备位置均为模拟数据，非真实位置。 |
-| 视觉整改（2026-11-18） | ① 地图 Tooltip 去掉「（模拟）」「（模拟分布）」后缀（模拟口径说明保留于本 README 与代码注释）；② 报警处理状态饼图标签补充数量与占比（`已处理: N（P%）`），起点角调整避开面板标题，且随报警事件与右侧统计实时同步；③ 速度仪表盘上移收窄（radius 84% / center 45%），底部说明文字与刻度圈分离，等比缩放下各窗口尺寸均不重叠；④ 基础信息「状态占比」中心文字缩至 12px 并与环心严格同心（原 16px 且低于环心 14px），四周留 ~12px 不压内环；⑤ 蓝色城市标记贴边优化：距省界比例 <0.18 的标记（威海/菏泽/枣庄/聊城/烟台/临沂）显示时按缺口比例向省内回拉，回拉点若越出本市域则自动折半回收——GeoJSON 原始坐标、城市名与统计数据均不改动。 |
-| 可读性优化（2026-11-18 第二轮） | 按甲方体验审查清单实施 21 项：①标题区三层结构（主标题 32px + 副标题"接入电梯 N 台 · 覆盖山东 16 地市 · 运行状态与报警实时监测"，台数随数据实时同步）②核心数字放大（报警总数/处理记录数 26px、本机三环 16px）③地图城市名 11.5px ④"电梯分布"环图改**省内三大经济圈口径**（省会/胶东/鲁南，合计=电梯台数，与山东地图一致）⑤运行统计两块数据加小节标题（"各电梯运行次数 TOP10（次）"/"各楼宇电梯（台）"）并底部对齐 ⑥运行监测面板加业务说明行，振动/加速度**双 Y 轴量程分离**（振动不再贴底缠绕）⑦辅助文字统一 ≥12px、统计时间 14px、状态柱状图隐藏 y 轴刻度、待处理条最小填充 8%、口径标注补齐（累计采集/近29天/运行轨迹(楼层)/本机每日分钟）。 |
-| 视觉精修（2026-11-19） | 文字层级：三环标签/小节标题/说明行 10-11px→12px，面板标题 15px→17px，TOP10 数值/状态占比标签与图例 →12px。展示增强：主标题克制青色辉光；重点城市涟漪 scale 4.2 / period 3.5；黄色设备点透明度低频呼吸（0.75–0.95，约 10s 周期，尊重 prefers-reduced-motion）；报警区待处理条改琥珀色 + 低频呼吸动画、已处理条加辉光。三档分辨率（2000/1920×1080/1200）截图验收，数据与统计逻辑未动。 |
+| `A` | 打开 / 关闭 AI 气象语言助手抽屉 |
+| `L` | 重新自动定位到你所在的省市 / 区县 |
+| `Esc` | 关闭 AI 抽屉；若在省级地图中则返回全国视图 |
+| `R` | 强制刷新实时气象与空气质量数据 |
+| `F` / 双击空白 | 切换全屏显示 |
 
-主项目内的 `/nlecloud` 页面本身**保持原样、未删除**，两个位置各自独立运行。
+---
 
-## 四、技术栈
+## 本地校验与测试
 
-- 原生 HTML + CSS + JavaScript，零构建、无 npm、无框架。
-- ECharts 与地图数据全部本地离线，无需外网。
-- 浏览器：Chrome / Edge 等现代浏览器；页面按 16:9 大屏设计，非大屏分辨率下按页面自身规则缩放。
+项目不依赖任何第三方测试框架，直接使用 Python 与 Node.js 内置工具即可全量校验：
+
+```bash
+# Python 字节码编译与后端单测（含 HTTP 404 防泄漏、自动定位与双层天气门卫测试）
+python -m py_compile server.py backend_llm.py desktop_app.py build_exe.py tests/test_backend.py
+python -m unittest discover -s tests -v
+
+# JavaScript 语法检查与前端逻辑 / DOM 契约 / 敏感信息防泄漏测试
+node --check js/weather-api.js
+node --check js/dashboard.js
+node tests/test_weather_api.js
+```
+
+---
+
+## 技术栈
+
+- **前端**：原生 HTML5 + CSS3 + ES5/ES6 JavaScript + 本地离线 ECharts 5 + 浏览器 Web Speech API
+- **后端**：Python 3 标准库（`http.server`、`urllib`、`json`、`re`），零外部依赖
+- **数据**：[Open-Meteo](https://open-meteo.com/)（免费开放气象与空气质量数据）、阿里云 DataV.GeoAtlas 行政边界
+
+## 开源协议
+
+本项目基于 [MIT License](./LICENSE) 开源。
