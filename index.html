@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>中国实时气象与空气质量监测</title>
-<link rel="stylesheet" href="css/style.css?v=20261221v11">
+<link rel="stylesheet" href="css/style.css?v=20261228v12">
 </head>
 <body>
 <!-- 1920×1080 16:9 大屏，三段式视觉层级：左中主地图（第一眼）→ 右侧聚焦城实况（第二眼）→ 底部 24h 宽幅趋势（第三眼） -->
@@ -52,12 +52,12 @@
   <!-- ================= 主舞台：第一眼大地图 + 第二眼单城深度实况 ================= -->
   <main class="main-grid">
     <!-- 第一眼：超大实况热力与下钻地图（1352 × 676） -->
-    <section class="surface map-stage" aria-label="全国与省级实时气象地图">
+    <section class="surface map-stage" aria-label="全国与省级气象地图">
       <div class="map-overlay-top">
         <div class="seg-tabs" id="layerTabs" role="group" aria-label="地图图层切换">
           <button type="button" class="seg-btn active" data-layer="temp">气温热力</button>
           <button type="button" class="seg-btn" data-layer="pm25">空气 PM2.5</button>
-          <button type="button" class="seg-btn" data-layer="wind">实况风速</button>
+          <button type="button" class="seg-btn" data-layer="wind">风速</button>
         </div>
         <div class="map-actions">
           <span class="map-hint" id="mapHint">单击选城 · 双击省份下钻省内地图</span>
@@ -70,7 +70,7 @@
       <!-- 地图左侧联动浮卡：随当前图层显示最暖/最冷、最优/最差空气或大风 TOP 城 -->
       <div class="map-flank map-flank-left" id="mapLeftRail">
         <div class="mf-head">
-          <b id="mfLeftTitle">实时温差极值</b>
+          <b id="mfLeftTitle">冷暖极值</b>
           <span id="mfLeftSub">点击跳转</span>
         </div>
         <div class="mf-body" id="mfLeftBody"></div>
@@ -115,7 +115,7 @@
     </section>
 
     <!-- 第二眼：右侧聚焦城市深度实况面板（520 × 676） -->
-    <aside class="surface inspector" aria-label="当前聚焦城市实况">
+    <aside class="surface inspector" aria-label="选中城市的气象数据">
       <!-- A. 城市主标题与大号实时气温 -->
       <div class="ins-hero">
         <div class="ih-top">
@@ -154,7 +154,7 @@
         </div>
 
         <div class="core-wind">
-          <svg viewBox="0 0 80 80" class="mini-compass" aria-label="实况风向罗盘">
+          <svg viewBox="0 0 80 80" class="mini-compass" aria-label="风向罗盘">
             <circle cx="40" cy="40" r="34" fill="rgba(7,17,31,.72)" stroke="rgba(148,184,224,.28)" stroke-width="1.2"/>
             <text x="40" y="16" text-anchor="middle" fill="#38bdf8" font-size="9" font-weight="bold">N</text>
             <text x="40" y="70" text-anchor="middle" fill="#6e89a8" font-size="8">S</text>
@@ -167,7 +167,7 @@
             </g>
           </svg>
           <div class="wind-facts">
-            <span class="core-label">实况风速</span>
+            <span class="core-label">风速</span>
             <b class="wind-val" id="valWind">--.- m/s</b>
             <span class="wind-sub"><em id="compassDir">--风</em> · <em id="windLevelText">--级</em></span>
             <span class="wind-rain">当前降水 <b id="tagRain">0.0 mm</b></span>
@@ -207,7 +207,7 @@
       <div class="fp-head">
         <div class="fp-title-wrap">
           <h2>24 小时逐时趋势 · <span id="fcCityName">济南</span></h2>
-          <span class="fp-tag" id="fcSourceTag">Open-Meteo 24h</span>
+          <span class="fp-tag" id="fcSourceTag" aria-live="polite">同步中</span>
           <div class="fp-stats">
             <span>温差 <b id="rvTempRange">-- ~ --°C</b></span>
             <span>24h 降水 <b id="rvRainSum">0.0 mm</b> (<em id="rvRainProb">0%</em>)</span>
@@ -256,7 +256,7 @@
     <div class="ai-head">
       <div class="ai-title-box">
         <h2>AI 气象语言助手</h2>
-        <span class="ai-ctx" id="aiCtxBadge">已同步：济南实况</span>
+      <span class="ai-ctx" id="aiCtxBadge">等待气象数据</span>
       </div>
       <div class="ai-head-actions">
         <button type="button" class="ai-icon-btn active" id="btnTts" title="开启或关闭语音播报回复">播报开</button>
@@ -286,7 +286,7 @@
 <script src="vendor/china.js"></script>
 <script src="vendor/shandong.js"></script>
 <script src="vendor/echarts.min.js"></script>
-<script src="js/weather-api.js?v=20261221v11"></script>
-<script src="js/dashboard.js?v=20261221v11"></script>
+<script src="js/weather-api.js?v=20261228v12"></script>
+<script src="js/dashboard.js?v=20261228v12"></script>
 </body>
 </html>

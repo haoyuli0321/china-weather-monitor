@@ -8,11 +8,11 @@ const vm = require('vm');
 
 const ROOT = path.resolve(__dirname, '..');
 
-function loadWeatherApi() {
+function loadWeatherApi(fetch = () => Promise.reject(new Error('offline-in-unit-test'))) {
   const src = fs.readFileSync(path.join(ROOT, 'js', 'weather-api.js'), 'utf8');
   const sandbox = {
     window: { location: { protocol: 'http:' } },
-    fetch: () => Promise.reject(new Error('offline-in-unit-test')),
+    fetch,
     AbortController: global.AbortController,
     setTimeout,
     clearTimeout,
@@ -29,9 +29,128 @@ function loadWeatherApi() {
   return sandbox.window.WEATHER_API;
 }
 
+async function testSources() {
+  const times = Array.from({ length: 24 }, (_, i) => '2026-12-20T' + String(i).padStart(2, '0') + ':00');
+  const series = (n) => Array(24).fill(n);
+  const weather = {
+    current: {
+      time: times[0], temperature_2m: 0, apparent_temperature: -1, relative_humidity_2m: 48,
+      precipitation: 0, weather_code: 0, wind_speed_10m: 0, wind_direction_10m: 0, surface_pressure: 1013
+    },
+    hourly: {
+      time: times, temperature_2m: series(0), precipitation: series(0), precipitation_probability: series(0),
+      relative_humidity_2m: series(48), wind_speed_10m: series(0), weather_code: series(0), is_day: series(0)
+    }
+  };
+  const air = {
+    current: {
+      time: times[0], pm2_5: 17, pm10: 23, ozone: 31, nitrogen_dioxide: 8,
+      sulphur_dioxide: 3, carbon_monoxide: 410, uv_index: 0
+    },
+    hourly: { time: times, pm2_5: times.map((_, i) => 100 + i) }
+  };
+  let forecast = weather;
+  let quality = air;
+  const api = loadWeatherApi(async (url) => {
+    const payload = url.includes('air-quality-api') ? quality : forecast;
+    if (!payload) throw new Error('offline');
+    return { ok: true, json: async () => payload };
+  });
+  const st = api.CHINA_STATIONS[0];
+  const detail = (prior = null) => api.fetchCityDetail(st, prior, true);
+  const snapshot = () => api.fetchStationsSnapshot('test', [st], true);
+
+  const fresh = await detail();
+  assert.strictEqual(fresh.current.source, 'live');
+  assert.strictEqual(fresh.current.co, 0.41);
+  assert.strictEqual(fresh.detail.source, 'live');
+  assert.strictEqual(api.forecastSourceLabel(fresh.detail), 'Open-Meteo 预报');
+  assert.strictEqual(fresh.detail.temps[0], 0);
+  assert.strictEqual(fresh.detail.pm25s[23], 123);
+  assert.strictEqual((await snapshot()).source, 'live');
+
+  quality = null;
+  const weatherOnly = await detail();
+  assert.strictEqual(weatherOnly.current.source, 'partial');
+  assert.strictEqual(weatherOnly.detail.source, 'partial');
+  assert.strictEqual(api.forecastSourceLabel(weatherOnly.detail), 'PM2.5 含模拟值');
+  assert.deepStrictEqual(Array.from(weatherOnly.detail.simulatedFields), ['pm25s']);
+  assert.strictEqual(weatherOnly.detail.temps[0], 0);
+  assert.strictEqual((await snapshot()).source, 'partial');
+  const withBatch = await detail(fresh.current);
+  assert.strictEqual(withBatch.current.pm25, 17);
+  assert.strictEqual(withBatch.current.source, 'live');
+  assert.strictEqual(withBatch.detail.source, 'partial');
+
+  quality = air;
+  forecast = null;
+  const airOnly = await detail();
+  assert.strictEqual(airOnly.detail.source, 'partial');
+  assert.strictEqual(api.forecastSourceLabel(airOnly.detail), '部分模拟');
+  assert.strictEqual(airOnly.detail.pm25s[12], 112);
+  assert.strictEqual(airOnly.current.source, 'partial');
+  assert.strictEqual((await detail(weatherOnly.current)).current.source, 'live');
+
+  // A successful HTTP response can omit a pollutant or skip one hourly slot.
+  forecast = weather;
+  quality = {
+    current: { ...air.current, pm2_5: null, us_aqi: 25 },
+    hourly: { time: times.filter((_, i) => i !== 6), pm2_5: air.hourly.pm2_5.filter((_, i) => i !== 6) }
+  };
+  const missing = await detail();
+  assert.strictEqual(missing.current.source, 'partial');
+  assert.strictEqual(missing.detail.source, 'partial');
+  assert.strictEqual(missing.detail.hourSources[6], 'partial');
+  assert.strictEqual(missing.detail.hourSources[7], 'live');
+  assert.strictEqual(missing.detail.pm25s[7], 107);
+  assert.strictEqual(missing.detail.pm25s.length, 24);
+  assert.strictEqual((await snapshot()).source, 'partial');
+
+  forecast = [weather, weather];
+  quality = [air];
+  const batch = await api.fetchStationsSnapshot('two', api.CHINA_STATIONS.slice(0, 2), true);
+  assert.strictEqual(batch.list[0].source, 'live');
+  assert.strictEqual(batch.list[1].source, 'partial');
+  assert.strictEqual(batch.source, 'partial');
+
+  forecast = { current: {}, hourly: {} };
+  quality = { current: {}, hourly: {} };
+  const empty = await detail();
+  assert.strictEqual(empty.current.source, 'fallback');
+  assert.strictEqual(empty.detail.source, 'fallback');
+  assert.strictEqual(api.forecastSourceLabel(empty.detail), '模拟预报');
+  assert.strictEqual((await snapshot()).source, 'fallback');
+}
+
+async function testRefreshOrder() {
+  let release;
+  const slow = new Promise((resolve) => { release = resolve; });
+  let calls = 0;
+  const api = loadWeatherApi(async () => {
+    const old = ++calls <= 4;
+    if (old) await slow;
+    return { ok: true, json: async () => ({ current: { temperature_2m: old ? 3 : 19 } }) };
+  });
+  const st = api.CHINA_STATIONS[0];
+  const batch = (force) => api.fetchStationsSnapshot('one', [st], force);
+  const city = (force) => api.fetchCityDetail(st, null, force);
+  const first = [batch(), city()];
+  assert.strictEqual(batch(), first[0]);
+  assert.strictEqual(city(), first[1]);
+  assert.strictEqual(calls, 4);
+  await Promise.all([batch(true), city(true)]);
+  release();
+  await Promise.all(first);
+  assert.strictEqual((await batch()).list[0].temp, 19);
+  assert.strictEqual((await city()).current.temp, 19);
+  assert.strictEqual(calls, 8);
+}
+
 async function run() {
   const API = loadWeatherApi();
   assert.ok(API, 'WEATHER_API should be attached to window');
+  await testSources();
+  await testRefreshOrder();
 
   /* 1. 34 provincial stations integrity */
   assert.strictEqual(API.CHINA_STATIONS.length, 34, 'Must define all 34 provincial stations');
@@ -49,6 +168,7 @@ async function run() {
   assert.ok(good.aqi > 0 && good.aqi <= 50, `Expected good AQI, got ${good.aqi}`);
   assert.strictEqual(good.label, '优');
   assert.strictEqual(good.primary, '无');
+  assert.strictEqual(API.calcChinaAqi({ pm25: 0, pm10: 0, o3: 0, no2: 0, so2: 0, co: 0 }).aqi, 0);
 
   const mod = API.calcChinaAqi({ pm25: 55, pm10: 60, o3: 50, no2: 20, so2: 10, co: 0.6 });
   assert.ok(mod.aqi > 50 && mod.aqi <= 100);
@@ -117,6 +237,7 @@ async function run() {
   assert.ok(jinan && Number.isFinite(jinan.temp) && Number.isFinite(jinan.pm25));
 
   const detRes = await API.fetchCityDetail(jinan, jinan, true);
+  assert.strictEqual(detRes.detail.source, 'fallback');
   assert.strictEqual(detRes.detail.hours.length, 24);
   assert.strictEqual(detRes.detail.temps.length, 24);
   assert.strictEqual(detRes.detail.precips.length, 24);
