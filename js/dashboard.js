@@ -291,6 +291,11 @@
     if ($('sourceText')) $('sourceText').textContent = text;
   }
 
+  function simulationLabel(source) {
+    if (source === 'live') return '';
+    return source === 'partial' ? ' · 部分模拟' : ' · 模拟数据';
+  }
+
   function updateClock() {
     var el = $('dgClock');
     if (!el) return;
@@ -367,9 +372,9 @@
 
     /* 同步顶栏标题、面包屑、下拉框和下钻按钮 */
     if ($('mainTitle')) {
-      $('mainTitle').textContent = isChina
-        ? '中国实时气象与空气质量监测'
-        : (state.activeProv.prov + '实时气象与空气质量监测');
+      var region = isChina ? '中国' : state.activeProv.prov;
+      var mode = state.snapshot.source === 'live' ? '实时' : '';
+      $('mainTitle').textContent = region + mode + '气象与空气质量监测';
     }
     if ($('crumbChina')) $('crumbChina').classList.toggle('active', isChina);
     if ($('crumbSep')) $('crumbSep').hidden = isChina;
@@ -545,10 +550,10 @@
           var r = gName && state.snapshot && state.snapshot.map[gName];
           if (!r) return '';
           var actionTip = isChina
-            ? '<div style="margin-top:4px;color:#7dd3fc;font-size:12px">点击查看实况 · 再次点击下钻' + r.prov + '省内地图</div>'
+            ? '<div style="margin-top:4px;color:#7dd3fc;font-size:12px">点击查看详情 · 再次点击下钻' + r.prov + '省内地图</div>'
             : '<div style="margin-top:4px;color:#7dd3fc;font-size:12px">点击加载该城 24 小时逐时预报</div>';
           return '<div style="font-size:15px;font-weight:700;color:#fff;margin-bottom:2px">' + r.name
-            + ' <span style="font-weight:400;font-size:13px;color:#94a3b8">' + r.weatherText + '</span></div>'
+            + ' <span style="font-weight:400;font-size:13px;color:#94a3b8">' + r.weatherText + simulationLabel(r.source) + '</span></div>'
             + '气温：<b style="color:' + API.tempColor(r.temp) + '">' + r.temp.toFixed(1) + '°C</b>（体感 ' + r.feels.toFixed(1) + '°C）<br/>'
             + '空气：<b style="color:' + r.aqiColor + '">AQI ' + r.aqi + ' · ' + r.aqiLabel + '</b>（PM2.5 ' + r.pm25 + '）<br/>'
             + '风速：' + r.windDirText + ' ' + r.wind.toFixed(1) + ' m/s · 湿度 ' + r.humidity + '%'
@@ -668,8 +673,8 @@
     var layer = state.layer;
     var leftBody = $('mfLeftBody');
     if (leftBody) {
-      var titleMap = { temp: '实时冷暖极值', pm25: '空气质量极值', wind: '大风站点排行' };
-      if ($('mfLeftTitle')) $('mfLeftTitle').textContent = titleMap[layer] || '实况极值';
+      var titleMap = { temp: '冷暖极值', pm25: '空气质量极值', wind: '大风站点排行' };
+      if ($('mfLeftTitle')) $('mfLeftTitle').textContent = titleMap[layer] || '区域极值';
       leftBody.textContent = '';
 
       function addGroup(label, items, fmtFn, colFn) {
@@ -711,7 +716,7 @@
         addGroup('空气最优 TOP 3', byPmAsc.slice(0, 3), function (r) { return r.pm25 + ' μg'; }, function (r) { return r.aqiColor; });
       } else {
         var byWind = list.slice().sort(function (a, b) { return b.wind - a.wind; });
-        addGroup('实况风速 TOP 6', byWind.slice(0, 6), function (r) { return r.wind.toFixed(1) + ' m/s'; }, function (r) { return API.windColor(r.wind); });
+        addGroup('风速 TOP 6', byWind.slice(0, 6), function (r) { return r.wind.toFixed(1) + ' m/s'; }, function (r) { return API.windColor(r.wind); });
       }
     }
 
@@ -753,7 +758,7 @@
     if (!rec) return;
     if ($('curCityName')) $('curCityName').textContent = rec.name;
     if ($('curCityMeta')) {
-      $('curCityMeta').textContent = rec.prov + ' · ' + rec.lng.toFixed(1) + '°E ' + rec.lat.toFixed(1) + '°N';
+      $('curCityMeta').textContent = rec.prov + ' · ' + rec.lng.toFixed(1) + '°E ' + rec.lat.toFixed(1) + '°N' + simulationLabel(rec.source);
     }
     if ($('curWeatherIcon')) $('curWeatherIcon').innerHTML = API.weatherSvg(rec.weatherIcon);
     if ($('curTemp')) $('curTemp').textContent = rec.temp.toFixed(1);
@@ -879,7 +884,7 @@
       if (wet) {
         rows.push({
           cls: 'warn',
-          tag: '实况降水',
+          tag: '降水量',
           rec: wet,
           note: wet.weatherText + ' · 湿度 ' + wet.humidity + '%',
           val: wet.precip.toFixed(1) + ' mm'
@@ -963,7 +968,7 @@
     return '<div style="display:flex;align-items:center;gap:6px;margin-bottom:3px">'
       + '<b>' + det.hours[idx] + '</b>（' + rec.name + '）'
       + '<span class="wx-tip-ico">' + API.weatherSvg(info.icon) + '</span>'
-      + '<span style="color:#bae6fd">' + info.text + '</span>'
+      + '<span style="color:#bae6fd">' + info.text + simulationLabel(det.hourSources[idx]) + '</span>'
       + '</div>';
   }
 
@@ -987,15 +992,20 @@
     };
   }
 
+  function updateForecastSource(det) {
+    var tag = $('fcSourceTag');
+    if (!tag) return;
+    tag.classList.toggle('is-sim', !!det && det.source !== 'live');
+    tag.textContent = API.forecastSourceLabel(det);
+  }
+
   function renderForecast24h() {
     var rec = state.snapshot && state.snapshot.map[state.selectedGeo];
     var det = state.detail;
     if (!rec || !det) return;
 
     if ($('fcCityName')) $('fcCityName').textContent = rec.name;
-    if ($('fcSourceTag')) {
-      $('fcSourceTag').textContent = det.source === 'fallback' ? '模拟 24h' : 'Open-Meteo 实时 24h';
-    }
+    updateForecastSource(det);
 
     var minT = Math.min.apply(null, det.temps);
     var maxT = Math.max.apply(null, det.temps);
@@ -1014,7 +1024,10 @@
       sc.textContent = comfort.score + '分 · ' + comfort.grade;
       sc.className = 'adv-score' + (comfort.cls === 'ok' ? '' : ' ' + comfort.cls);
     }
-    if ($('rvText')) $('rvText').textContent = comfort.tip;
+    if ($('rvText')) {
+      $('rvText').textContent = rec.source === 'live' && det.source === 'live'
+        ? comfort.tip : '数据含模拟值，舒适度评分仅供演示';
+    }
 
     var c = getChart('chartForecast24h');
     if (!c) return;
@@ -1351,15 +1364,23 @@
     state.selectedGeo = geoName;
     var rec = state.snapshot.map[geoName];
     var seq = ++state.selectSeq;
+    var view = state.viewSeq;
+    state.detail = null;
+    if ($('fcCityName')) $('fcCityName').textContent = rec.name;
+    updateForecastSource(null);
+    if (charts.chartForecast24h) charts.chartForecast24h.clear();
+    ['rvTempRange', 'rvRainSum', 'rvRainProb', 'rvPmPeak', 'rvScore'].forEach(function (id) {
+      if ($(id)) $(id).textContent = '--';
+    });
 
     renderInspector(rec);
     renderCityList();
     renderMap();
     syncAiContextUi();
-    if ($('rvText')) $('rvText').textContent = '正在获取 ' + rec.name + ' 真实 24 小时预报...';
+    if ($('rvText')) $('rvText').textContent = '正在获取 ' + rec.name + ' 24 小时预报...';
 
     API.fetchCityDetail(rec, rec, forceRefresh).then(function (res) {
-      if (seq !== state.selectSeq) return;
+      if (seq !== state.selectSeq || view !== state.viewSeq) return;
       state.snapshot.map[geoName] = res.current;
       for (var i = 0; i < state.snapshot.list.length; i++) {
         if (state.snapshot.list[i].geoName === geoName) {
@@ -1368,6 +1389,7 @@
         }
       }
       state.detail = res.detail;
+      updateSnapshotStatus(state.snapshot);
       renderInspector(res.current);
       renderForecast24h();
       renderCityList();
@@ -1377,16 +1399,21 @@
     });
   }
 
+  function updateSnapshotStatus(snap) {
+    snap.source = API.snapshotSource(snap.list);
+    var label = state.view === 'china' ? '全国 34 省' : (state.activeProv.prov + ' ' + snap.list.length + ' 站');
+    if (snap.source === 'live') setStatus('live', 'Open-Meteo 实时 · ' + label);
+    else if (snap.source === 'partial') setStatus('partial', '部分指标为模拟值 · ' + label);
+    else setStatus('fallback', '离线气候模拟 · 点刷新重连');
+  }
+
   function applySnapshot(snap, preferredGeo, forceRefresh) {
     state.snapshot = snap;
     state.lastSync = snap.updatedAt;
     var btnRef = $('btnRefresh');
     if (btnRef) btnRef.classList.remove('is-busy');
 
-    var label = state.view === 'china' ? '全国 34 省' : (state.activeProv.prov + ' ' + snap.list.length + ' 站');
-    if (snap.source === 'live') setStatus('live', 'Open-Meteo 实时 · ' + label);
-    else if (snap.source === 'partial') setStatus('partial', '实况已连接 · 部分指标补全');
-    else setStatus('fallback', '离线气候模拟 · 点刷新重连');
+    updateSnapshotStatus(snap);
     updateClock();
 
     renderMacroAndOverview();
@@ -1537,15 +1564,17 @@
     });
     var det = state.detail;
     var fc = det ? {
+      source: det.source,
       minTemp: Math.min.apply(null, det.temps).toFixed(1),
       maxTemp: Math.max.apply(null, det.temps).toFixed(1),
-      rainSum: det.precips.reduce(function (s, v) { return s + (v || 0); }, 0).toFixed(1),
+      rainSum: +det.precips.reduce(function (s, v) { return s + (v || 0); }, 0).toFixed(1),
       maxRainProb: Math.max.apply(null, det.precipProbs),
       pmPeak: Math.max.apply(null, det.pm25s),
       windPeak: Math.max.apply(null, det.winds).toFixed(1)
     } : null;
     return {
       city: rec ? {
+        source: rec.source,
         name: rec.name, prov: rec.prov, weatherText: rec.weatherText,
         temp: rec.temp, feels: rec.feels, humidity: rec.humidity,
         windDirText: rec.windDirText, wind: rec.wind, windLevelText: rec.windLevelText,
@@ -1555,6 +1584,7 @@
       } : null,
       forecast: fc,
       macro: {
+        source: state.snapshot.source,
         scopeLabel: state.view === 'china' ? '全国 34 省' : (state.activeProv.prov + '省内'),
         count: n,
         avgTemp: (sumT / n).toFixed(1),
@@ -1572,7 +1602,8 @@
     var rec = state.snapshot.map[state.selectedGeo];
     if (!rec) return;
     if ($('aiCtxBadge')) {
-      $('aiCtxBadge').textContent = '已同步：' + rec.name + ' ' + rec.temp.toFixed(1) + '°C · ' + rec.weatherText + ' · AQI ' + rec.aqi;
+      var simulated = rec.source !== 'live' || (state.detail && state.detail.source !== 'live');
+      $('aiCtxBadge').textContent = (simulated ? '含模拟值 · ' : '已同步 · ') + rec.name + ' ' + rec.temp.toFixed(1) + '°C · ' + rec.weatherText + ' · AQI ' + rec.aqi;
     }
     var chips = $('aiChips');
     if (chips) {
@@ -1663,7 +1694,7 @@
     if (sendBtn) sendBtn.disabled = true;
 
     appendAiMessage('user', text);
-    var pendingEl = appendAiMessage('assistant', '正在结合实时气象数据分析...', { pending: true });
+    var pendingEl = appendAiMessage('assistant', '正在分析气象数据...', { pending: true });
 
     fetch('/api/assistant', {
       method: 'POST',

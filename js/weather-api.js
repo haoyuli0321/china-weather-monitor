@@ -451,7 +451,8 @@
     for (var i = 0; i < list.length; i++) {
       if (list[i][1] > maxV) { maxV = list[i][1]; pri = list[i][0]; }
     }
-    var aqi = maxV || Math.round(p.usAqi || 28);
+    var hasPollutant = [p.pm25, p.pm10, p.o3, p.no2, p.so2, p.co].some(Number.isFinite);
+    var aqi = hasPollutant ? maxV : Math.round(p.usAqi || 0);
     var m = aqiMeta(aqi);
     return {
       aqi: aqi, tier: m.tier, label: m.label, short: m.short, color: m.color,
@@ -634,9 +635,8 @@
     });
   }
 
-  function buildFallbackDetail(st, cur) {
+  function buildFallbackDetail(st, cur, baseHour) {
     var now = new Date();
-    var baseHour = now.getHours();
     var seed = hashSeed(st.geoName + '-24h');
     var hours = [], temps = [], precips = [], precipProbs = [], hums = [], winds = [], pm25s = [], wmos = [], isDays = [];
     var amp = st.coastal ? 3.5 : 5.6;
@@ -729,6 +729,16 @@
   var snapCache = {};
   var detailCache = {};
 
+  // 请求发出时就缓存 Promise。切换城市或强制刷新后，旧响应不能覆盖新缓存。
+  function rememberRequest(cache, key, request) {
+    var entry = { ts: Date.now(), request: request };
+    cache[key] = entry;
+    request.catch(function () {
+      if (cache[key] === entry) delete cache[key];
+    });
+    return request;
+  }
+
   function fetchJson(url) {
     var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
     var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, REQ_TIMEOUT) : null;
@@ -744,32 +754,48 @@
     return Array.isArray(json) ? json : [json];
   }
 
-  function mergeCurrentFromApi(st, fItem, aItem, fallbackRec, nowStr) {
-    var fc = fItem && fItem.current;
-    var ac = aItem && aItem.current;
-    var hasWeather = fc && typeof fc.temperature_2m === 'number';
-    var hasAqi = ac && (typeof ac.pm2_5 === 'number' || typeof ac.us_aqi === 'number');
-    var src = hasWeather && hasAqi ? 'live' : (hasWeather || hasAqi ? 'partial' : 'fallback');
-    return assembleRecord(st, {
-      temp: hasWeather ? fc.temperature_2m : fallbackRec.temp,
-      feels: hasWeather && typeof fc.apparent_temperature === 'number' ? fc.apparent_temperature : fallbackRec.feels,
-      humidity: hasWeather && typeof fc.relative_humidity_2m === 'number' ? fc.relative_humidity_2m : fallbackRec.humidity,
-      precip: hasWeather && typeof fc.precipitation === 'number' ? fc.precipitation : fallbackRec.precip,
-      wmo: hasWeather && typeof fc.weather_code === 'number' ? fc.weather_code : fallbackRec.wmo,
-      wind: hasWeather && typeof fc.wind_speed_10m === 'number' ? fc.wind_speed_10m : fallbackRec.wind,
-      windDir: hasWeather && typeof fc.wind_direction_10m === 'number' ? fc.wind_direction_10m : fallbackRec.windDir,
-      pressure: hasWeather && typeof fc.surface_pressure === 'number' ? fc.surface_pressure : fallbackRec.pressure,
-      pm25: hasAqi && typeof ac.pm2_5 === 'number' ? ac.pm2_5 : fallbackRec.pm25,
-      pm10: hasAqi && typeof ac.pm10 === 'number' ? ac.pm10 : fallbackRec.pm10,
-      o3: hasAqi && typeof ac.ozone === 'number' ? ac.ozone : fallbackRec.o3,
-      no2: hasAqi && typeof ac.nitrogen_dioxide === 'number' ? ac.nitrogen_dioxide : fallbackRec.no2,
-      so2: hasAqi && typeof ac.sulphur_dioxide === 'number' ? ac.sulphur_dioxide : fallbackRec.so2,
-      co: hasAqi && typeof ac.carbon_monoxide === 'number' ? ac.carbon_monoxide / 1000 : fallbackRec.co,
-      uv: hasAqi && typeof ac.uv_index === 'number' ? ac.uv_index : fallbackRec.uv,
-      usAqi: hasAqi && typeof ac.us_aqi === 'number' ? ac.us_aqi : 0,
-      source: src,
-      updatedAt: nowStr
-    });
+  function sourceFromCounts(available, total) {
+    if (!available) return 'fallback';
+    return available === total ? 'live' : 'partial';
+  }
+
+  function snapshotSource(list) {
+    if (list.every(function (r) { return r.source === 'fallback'; })) return 'fallback';
+    return list.every(function (r) { return r.source === 'live'; }) ? 'live' : 'partial';
+  }
+
+  function mergeCurrentFromApi(st, fItem, aItem, previous, nowStr) {
+    var fc = (fItem && fItem.current) || {};
+    var ac = (aItem && aItem.current) || {};
+    var values = {
+      temp: fc.temperature_2m, feels: fc.apparent_temperature, humidity: fc.relative_humidity_2m,
+      precip: fc.precipitation, wmo: fc.weather_code, wind: fc.wind_speed_10m,
+      windDir: fc.wind_direction_10m, pressure: fc.surface_pressure,
+      pm25: ac.pm2_5, pm10: ac.pm10, o3: ac.ozone, no2: ac.nitrogen_dioxide,
+      so2: ac.sulphur_dioxide, uv: ac.uv_index,
+      co: Number.isFinite(ac.carbon_monoxide) ? ac.carbon_monoxide / 1000 : null
+    };
+    var fields = Object.keys(values);
+    var missing = fields.filter(function (key) { return !Number.isFinite(values[key]); });
+    if (previous && missing.length === fields.length) return previous;
+
+    // 单城请求缺字段时可沿用批量结果，保留每个字段原来的来源。
+    var simulated = [];
+    if (missing.length) {
+      var backup = previous || buildFallbackCurrent(st);
+      missing.forEach(function (key) {
+        values[key] = backup[key];
+        if (backup.source !== 'live' && (!backup.simulatedFields || backup.simulatedFields.includes(key))) {
+          simulated.push(key);
+        }
+      });
+    }
+    values.source = sourceFromCounts(fields.length - simulated.length, fields.length);
+    values.updatedAt = nowStr;
+    values.usAqi = ac.us_aqi;
+    var rec = assembleRecord(st, values);
+    rec.simulatedFields = simulated;
+    return rec;
   }
 
   function fetchChunkPair(chunk) {
@@ -791,56 +817,98 @@
   function fetchStationsSnapshot(cacheKey, stations, forceRefresh) {
     var cached = snapCache[cacheKey];
     if (!forceRefresh && cached && (Date.now() - cached.ts < CACHE_TTL)) {
-      return Promise.resolve(cached.data);
+      return cached.request;
     }
     /* 按每批 40 站分块并发（兼容重庆 38 区县等大省） */
     var chunks = [];
     for (var idx = 0; idx < stations.length; idx += 40) {
       chunks.push(stations.slice(idx, idx + 40));
     }
-    return Promise.all(chunks.map(fetchChunkPair)).then(function (results) {
+    var request = Promise.all(chunks.map(fetchChunkPair)).then(function (results) {
       var nowStr = fmtTime(new Date());
       var map = {}, list = [];
-      var wOk = true, aOk = true, liveCount = 0;
       for (var c = 0; c < chunks.length; c++) {
         var ch = chunks[c];
         var wList = results[c][0];
         var aList = results[c][1];
-        if (!wList) wOk = false;
-        if (!aList) aOk = false;
         for (var i = 0; i < ch.length; i++) {
           var st = ch[i];
-          var fb = buildFallbackCurrent(st);
-          var rec = mergeCurrentFromApi(st, wList ? wList[i] : null, aList ? aList[i] : null, fb, nowStr);
-          if (rec.source === 'live' || rec.source === 'partial') liveCount++;
+          var rec = mergeCurrentFromApi(st, wList && wList[i], aList && aList[i], null, nowStr);
           map[st.geoName] = rec;
           list.push(rec);
         }
       }
-      var overallSource = wOk && aOk ? 'live' : (liveCount > 0 ? 'partial' : 'fallback');
-      var payload = { key: cacheKey, list: list, map: map, source: overallSource, updatedAt: nowStr };
-      snapCache[cacheKey] = { ts: Date.now(), data: payload };
-      return payload;
+      return { key: cacheKey, list: list, map: map, source: snapshotSource(list), updatedAt: nowStr };
     });
+    return rememberRequest(snapCache, cacheKey, request);
   }
 
-  function findStartHourIdx(times, currentTime) {
-    if (!times || !times.length) return 0;
-    var prefix = currentTime ? String(currentTime).slice(0, 13) : '';
-    if (prefix) {
-      for (var i = 0; i < times.length; i++) {
-        if (String(times[i]).slice(0, 13) === prefix) return i;
-      }
+  // 两个接口都使用北京时间。按同一小时对齐，缺测时只补该时段。
+  function mergeHourly(st, cur, weather, air) {
+    var wh = weather && weather.hourly;
+    var ah = air && air.hourly;
+    var hourMs = 3600000;
+    function hourKey(time) {
+      if (typeof time !== 'string') return NaN;
+      return Date.parse(time.slice(0, 13) + ':00:00+08:00');
     }
-    var h = new Date().getHours();
-    return Math.min(h, Math.max(0, times.length - 24));
+    var start = hourKey(weather && weather.current && weather.current.time);
+    if (!Number.isFinite(start)) start = hourKey(air && air.current && air.current.time);
+    if (!Number.isFinite(start)) start = Math.floor(Date.now() / hourMs) * hourMs;
+    var detail = buildFallbackDetail(st, cur, new Date(start + 8 * hourMs).getUTCHours());
+    var available = 0;
+    var seriesCount = 0;
+    var hourlyCounts = Array(24).fill(0);
+    detail.simulatedFields = [];
+
+    function mergeSeries(hourly, fields) {
+      var times = hourly && Array.isArray(hourly.time) ? hourly.time : [];
+      var indices = new Map();
+      times.forEach(function (t, i) { indices.set(hourKey(t), i); });
+      fields.forEach(function (field) {
+        var target = field[0], key = field[1], decimals = field[2];
+        var series = hourly && hourly[key];
+        var filled = 0;
+        for (var i = 0; i < 24; i++) {
+          var idx = indices.get(start + i * hourMs);
+          if (idx === undefined || !Array.isArray(series)) continue;
+          var value = series[idx];
+          if (!Number.isFinite(value)) continue;
+          detail[target][i] = decimals ? +value.toFixed(decimals) : Math.round(value);
+          hourlyCounts[i]++;
+          filled++;
+        }
+        if (filled < 24) detail.simulatedFields.push(target);
+        available += filled;
+        seriesCount++;
+      });
+    }
+
+    mergeSeries(wh, [
+      ['temps', 'temperature_2m', 1], ['precips', 'precipitation', 1],
+      ['precipProbs', 'precipitation_probability'], ['hums', 'relative_humidity_2m'],
+      ['winds', 'wind_speed_10m', 1], ['wmos', 'weather_code'], ['isDays', 'is_day']
+    ]);
+    mergeSeries(ah, [['pm25s', 'pm2_5']]);
+    detail.source = sourceFromCounts(available, 24 * seriesCount);
+    detail.hourSources = hourlyCounts.map(function (n) { return sourceFromCounts(n, seriesCount); });
+    return detail;
+  }
+
+  function forecastSourceLabel(detail) {
+    if (!detail) return '同步中';
+    if (detail.source === 'live') return 'Open-Meteo 预报';
+    if (detail.source === 'fallback') return '模拟预报';
+    var simulated = detail.simulatedFields || [];
+    if (simulated.length === 1 && simulated[0] === 'pm25s') return 'PM2.5 含模拟值';
+    return '部分模拟';
   }
 
   function fetchCityDetail(st, currentFallback, forceRefresh) {
     var key = st.prov + ':' + st.geoName;
     var cached = detailCache[key];
     if (!forceRefresh && cached && (Date.now() - cached.ts < CACHE_TTL)) {
-      return Promise.resolve(cached.data);
+      return cached.request;
     }
     var lat = st.lat.toFixed(3), lng = st.lng.toFixed(3);
     var fUrl = FORECAST_API + '?latitude=' + lat + '&longitude=' + lng
@@ -851,61 +919,16 @@
       + '&current=pm2_5,pm10,us_aqi,nitrogen_dioxide,sulphur_dioxide,ozone,carbon_monoxide,uv_index'
       + '&hourly=pm2_5,us_aqi&forecast_days=2&timezone=Asia%2FShanghai';
 
-    return Promise.all([
+    var request = Promise.all([
       fetchJson(fUrl).catch(function () { return null; }),
       fetchJson(aUrl).catch(function () { return null; })
     ]).then(function (pair) {
       var wJson = pair[0], aJson = pair[1];
       var nowStr = fmtTime(new Date());
-      var fbCur = currentFallback || buildFallbackCurrent(st);
-      var cur = mergeCurrentFromApi(st, wJson, aJson, fbCur, nowStr);
-      var fbDet = buildFallbackDetail(st, cur);
-
-      var wh = wJson && wJson.hourly;
-      var ah = aJson && aJson.hourly;
-      var hours = [], temps = [], precips = [], precipProbs = [], hums = [], winds = [], pm25s = [], wmos = [], isDays = [];
-      if (wh && wh.time && wh.time.length >= 24) {
-        var sIdx = findStartHourIdx(wh.time, wJson.current && wJson.current.time);
-        var aIdx = ah && ah.time ? findStartHourIdx(ah.time, aJson.current && aJson.current.time) : 0;
-        for (var i = 0; i < 24; i++) {
-          var wi = Math.min(sIdx + i, wh.time.length - 1);
-          var ai = ah && ah.time ? Math.min(aIdx + i, ah.time.length - 1) : 0;
-          hours.push(String(wh.time[wi]).slice(11, 16) || fbDet.hours[i]);
-          var tv = wh.temperature_2m && wh.temperature_2m[wi];
-          temps.push(typeof tv === 'number' ? +tv.toFixed(1) : fbDet.temps[i]);
-          var pv = wh.precipitation && wh.precipitation[wi];
-          precips.push(typeof pv === 'number' ? +pv.toFixed(1) : fbDet.precips[i]);
-          var pp = wh.precipitation_probability && wh.precipitation_probability[wi];
-          precipProbs.push(typeof pp === 'number' ? Math.round(pp) : fbDet.precipProbs[i]);
-          var hv = wh.relative_humidity_2m && wh.relative_humidity_2m[wi];
-          hums.push(typeof hv === 'number' ? Math.round(hv) : fbDet.hums[i]);
-          var wv = wh.wind_speed_10m && wh.wind_speed_10m[wi];
-          winds.push(typeof wv === 'number' ? +wv.toFixed(1) : fbDet.winds[i]);
-          var pm = ah && ah.pm2_5 && ah.pm2_5[ai];
-          pm25s.push(typeof pm === 'number' ? Math.round(pm) : fbDet.pm25s[i]);
-          var wc = wh.weather_code && wh.weather_code[wi];
-          wmos.push(typeof wc === 'number' ? wc : fbDet.wmos[i]);
-          var dy = wh.is_day && wh.is_day[wi];
-          isDays.push(typeof dy === 'number' ? dy : fbDet.isDays[i]);
-        }
-      } else {
-        hours = fbDet.hours; temps = fbDet.temps; precips = fbDet.precips;
-        precipProbs = fbDet.precipProbs; hums = fbDet.hums; winds = fbDet.winds;
-        pm25s = fbDet.pm25s; wmos = fbDet.wmos; isDays = fbDet.isDays;
-      }
-
-      var result = {
-        current: cur,
-        detail: {
-          hours: hours, temps: temps, precips: precips, precipProbs: precipProbs,
-          hums: hums, winds: winds, pm25s: pm25s, wmos: wmos, isDays: isDays,
-          source: wh ? (ah ? 'live' : 'partial') : 'fallback',
-          updatedAt: nowStr
-        }
-      };
-      detailCache[key] = { ts: Date.now(), data: result };
-      return result;
+      var cur = mergeCurrentFromApi(st, wJson, aJson, currentFallback, nowStr);
+      return { current: cur, detail: mergeHourly(st, cur, wJson, aJson) };
     });
+    return rememberRequest(detailCache, key, request);
   }
 
   function clearCache() {
@@ -922,6 +945,8 @@
     loadProvinceGeo: loadProvinceGeo,
     prepareProvinceGeo: prepareProvinceGeo,
     shortenAreaName: shortenAreaName,
+    snapshotSource: snapshotSource,
+    forecastSourceLabel: forecastSourceLabel,
     fetchStationsSnapshot: fetchStationsSnapshot,
     fetchCityDetail: fetchCityDetail,
     clearCache: clearCache,
